@@ -34,6 +34,7 @@ from .immich import Conn, Immich, ImmichError, user_name, validate_url
 from .store import Store, load_secret
 
 API_KEY_BAD = re.compile(r"\s")
+UPLOAD_TIMEOUT = httpx.Timeout(None, connect=30, write=120, read=300)
 
 
 def log(*a) -> None:
@@ -307,14 +308,17 @@ def create_app(cfg: config_mod.Config | None = None) -> Starlette:
         try:
             r = await immich.client(conn).post(
                 conn.immich_url + "/api/assets", content=body(), headers=headers,
-                timeout=httpx.Timeout(None, connect=30),  # große Videos brauchen Zeit
+                # Gesamtdauer unbegrenzt (große Videos), aber nicht ewig hängen, wenn Immich
+                # unterwegs verschwindet: 2 min ohne Fortschritt beim Senden, 5 min auf die Antwort.
+                timeout=UPLOAD_TIMEOUT,
             )
         except ClientDisconnect:
             log("upload aborted by client", user["sub"])
             return send(499, {"error": "Client hat abgebrochen"})
         except httpx.HTTPError as e:
-            log("upload upstream error", e)
-            return send(502, {"error": f"Immich: {e}"})
+            msg = "Zeitüberschreitung" if isinstance(e, httpx.TimeoutException) else str(e) or type(e).__name__
+            log("upload upstream error", type(e).__name__, msg)
+            return send(502, {"error": f"Verbindung zu Immich unterbrochen ({msg})"})
         try:
             j = r.json()
         except ValueError:

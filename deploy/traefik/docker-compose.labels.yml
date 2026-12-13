@@ -1,0 +1,49 @@
+# Beispiel: SD-Uploader hinter Traefik v3, konfiguriert über Docker-Labels.
+#
+#   cp ../../.env.example .env && nano .env      # PUBLIC_URL=https://sd.example.com usw.
+#   docker compose -f docker-compose.labels.yml up -d
+#
+# Voraussetzungen in Traefik (statische Konfiguration, siehe traefik.example.yml):
+#   - Docker-Provider aktiv, Entrypoint "websecure" (:443) mit Zertifikats-Resolver "letsencrypt"
+#   - readTimeout des Entrypoints hochgesetzt (Standard 60 s bricht große Video-Uploads ab!)
+# Anpassen: Hostname, Netzwerkname "proxy", Entrypoint- und Resolver-Namen.
+name: immich-sd-uploader
+
+services:
+  sd-uploader:
+    image: ghcr.io/domi3006/immich-sdcard-uploader:latest
+    container_name: immich_sd_uploader
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - sdu-data:/data
+    networks:
+      - proxy
+      # Läuft Immich auf demselben Host, zusätzlich dessen Netz verbinden,
+      # dann funktioniert in den Einstellungen z. B. http://immich_server:2283
+      # - immich
+    # Kein "ports:" nötig – Traefik erreicht den Container über das Netz "proxy".
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.routers.sd-uploader.rule=Host(`sd.example.com`)
+      - traefik.http.routers.sd-uploader.entrypoints=websecure
+      - traefik.http.routers.sd-uploader.tls=true
+      - traefik.http.routers.sd-uploader.tls.certresolver=letsencrypt
+      - traefik.http.routers.sd-uploader.middlewares=sd-uploader-headers
+      - traefik.http.services.sd-uploader.loadbalancer.server.port=3000
+      # Sicherheits-Header. KEINE buffering-Middleware verwenden: sie würde jedes Video
+      # komplett zwischenspeichern bzw. an ihrem Größenlimit abweisen.
+      - traefik.http.middlewares.sd-uploader-headers.headers.stsSeconds=31536000
+      - traefik.http.middlewares.sd-uploader-headers.headers.contentTypeNosniff=true
+      - traefik.http.middlewares.sd-uploader-headers.headers.referrerPolicy=same-origin
+
+volumes:
+  sdu-data:
+
+networks:
+  proxy:
+    external: true
+  # immich:
+  #   external: true
+  #   name: immich_default

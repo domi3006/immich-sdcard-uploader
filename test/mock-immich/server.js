@@ -59,7 +59,7 @@ function parseMultipart(buf, ct) {
   return parts;
 }
 
-const server = http.createServer(async (req, res) => {
+async function handle(req, res) {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
   requests.push({ method: req.method, path: p });
@@ -160,6 +160,15 @@ const server = http.createServer(async (req, res) => {
     return send(res, 201, { id: st.id, primaryAssetId: st.primaryAssetId, assets: assetIds.map((id) => ({ id })) });
   }
   send(res, 404, { message: 'Not found' });
+}
+
+// Abgebrochene Uploads (z. B. Proxy-Timeout) dürfen den Mock nicht beenden
+const server = http.createServer((req, res) => {
+  handle(req, res).catch((e) => {
+    console.log('request failed:', req.method, req.url, e.code || e.message);
+    if (!res.headersSent && !res.destroyed) send(res, 400, { message: String(e.message || e) });
+  });
 });
+server.on('clientError', (e, socket) => socket.destroy());
 
 server.listen(PORT, () => console.log(`mock immich v${MAJOR} on ${PORT}`));

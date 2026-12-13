@@ -63,10 +63,20 @@ jobs:
         working-directory: test
         run: ./run-tests.sh
 
+  traefik:
+    name: Traefik-Beispiele (Labels + dynamic-Datei, Upload-Timeout)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Traefik-Test (ohne Browser)
+        working-directory: test
+        run: SKIP_E2E=1 ./run-traefik-test.sh
+
   build:
     name: Image bauen und veröffentlichen
     runs-on: ubuntu-latest
-    needs: [unit, test]
+    needs: [unit, test, traefik]
     timeout-minutes: 45
     permissions:
       contents: read

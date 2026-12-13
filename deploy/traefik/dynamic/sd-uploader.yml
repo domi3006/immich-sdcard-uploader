@@ -1,0 +1,33 @@
+# Beispiel: SD-Uploader hinter Traefik v3 über den File-Provider (dynamische Konfiguration).
+# Diese Datei in das Verzeichnis legen, das Traefik als providers.file.directory beobachtet.
+# Traefik lädt Änderungen automatisch (bei watch: true).
+#
+# Anpassen: Hostname, Entrypoint- und Resolver-Namen und die URL des Containers.
+http:
+  routers:
+    sd-uploader:
+      rule: Host(`sd.example.com`)
+      entryPoints:
+        - websecure
+      service: sd-uploader
+      middlewares:
+        - sd-uploader-headers
+      tls:
+        certResolver: letsencrypt
+
+  services:
+    sd-uploader:
+      loadBalancer:
+        servers:
+          # Traefik und Uploader im selben Docker-Netz: Containername + interner Port
+          - url: http://immich_sd_uploader:3000
+          # Sonst: IP/Hostname des Docker-Hosts + HOST_PORT aus der .env, z. B.
+          # - url: http://192.168.1.10:3000
+
+  middlewares:
+    # KEINE buffering-Middleware: sie würde Videos zwischenspeichern bzw. abweisen.
+    sd-uploader-headers:
+      headers:
+        stsSeconds: 31536000
+        contentTypeNosniff: true
+        referrerPolicy: same-origin

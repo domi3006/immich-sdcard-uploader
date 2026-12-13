@@ -92,10 +92,109 @@ Selbst bauen: `docker compose up -d --build`.
 Die App muss über **genau die `PUBLIC_URL`** aufgerufen werden (Redirect-URI!). Empfohlen ist dein
 vorhandener Reverse-Proxy (Nginx Proxy Manager, Traefik, Caddy …) mit HTTPS:
 `https://sd.example.com` → `http://<docker-host>:3000`. Dabei das Upload-Limit aufheben
-(Nginx: `client_max_body_size 0;` und `proxy_request_buffering off;`).
+(Nginx: `client_max_body_size 0;` und `proxy_request_buffering off;`; Traefik: siehe unten).
 
 Der Uploader-Container muss authentik unter der Issuer-URL erreichen können. Bei einer eigenen
 CA: Zertifikat einhängen und `SSL_CERT_FILE=/certs/ca.pem` setzen (gilt dann für authentik und Immich).
+
+### Traefik als Reverse-Proxy
+
+Fertige Beispiele liegen in [`deploy/traefik/`](deploy/traefik/). Hostname (`sd.example.com`),
+Entrypoint (`websecure`), Zertifikats-Resolver (`letsencrypt`) und Netzwerk (`proxy`) an deine
+Traefik-Installation anpassen. `PUBLIC_URL` in der `.env` muss zum Hostnamen passen, also z. B.
+`https://sd.example.com`.
+
+> ⚠️ **Wichtig:** Traefik v3 bricht jede Anfrage standardmäßig nach **60 Sekunden** ab
+> (`readTimeout`). Ein Video über das Handy hochzuladen dauert oft länger. Deshalb in der
+> **statischen** Konfiguration für den Entrypoint setzen:
+>
+> ```yaml
+> entryPoints:
+>   websecure:
+>     address: ":443"
+>     transport:
+>       respondingTimeouts:
+>         readTimeout: 0      # oder großzügig, z. B. 2h
+> ```
+>
+> Als CLI-Argument: `--entrypoints.websecure.transport.respondingtimeouts.readtimeout=0`.
+> Außerdem **keine `buffering`-Middleware** für den Uploader verwenden.
+
+**Variante A – Docker-Labels** ([`deploy/traefik/docker-compose.labels.yml`](deploy/traefik/docker-compose.labels.yml)):
+
+```yaml
+services:
+  sd-uploader:
+    image: ghcr.io/domi3006/immich-sdcard-uploader:latest
+    container_name: immich_sd_uploader
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - sdu-data:/data
+    networks:
+      - proxy
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.routers.sd-uploader.rule=Host(`sd.example.com`)
+      - traefik.http.routers.sd-uploader.entrypoints=websecure
+      - traefik.http.routers.sd-uploader.tls=true
+      - traefik.http.routers.sd-uploader.tls.certresolver=letsencrypt
+      - traefik.http.routers.sd-uploader.middlewares=sd-uploader-headers
+      - traefik.http.services.sd-uploader.loadbalancer.server.port=3000
+      - traefik.http.middlewares.sd-uploader-headers.headers.stsSeconds=31536000
+      - traefik.http.middlewares.sd-uploader-headers.headers.contentTypeNosniff=true
+      - traefik.http.middlewares.sd-uploader-headers.headers.referrerPolicy=same-origin
+
+volumes:
+  sdu-data:
+
+networks:
+  proxy:
+    external: true
+```
+
+```bash
+cd deploy/traefik
+cp ../../.env.example .env && nano .env
+docker compose -f docker-compose.labels.yml up -d
+```
+
+**Variante B – Datei in der dynamischen Konfiguration**
+([`deploy/traefik/dynamic/sd-uploader.yml`](deploy/traefik/dynamic/sd-uploader.yml)): Die Datei
+in das Verzeichnis des File-Providers (`providers.file.directory`) kopieren. Den Uploader
+startest du ganz normal mit dem `docker-compose.yml` im Hauptverzeichnis.
+
+```yaml
+http:
+  routers:
+    sd-uploader:
+      rule: Host(`sd.example.com`)
+      entryPoints:
+        - websecure
+      service: sd-uploader
+      middlewares:
+        - sd-uploader-headers
+      tls:
+        certResolver: letsencrypt
+
+  services:
+    sd-uploader:
+      loadBalancer:
+        servers:
+          - url: http://immich_sd_uploader:3000   # gleiches Docker-Netz wie Traefik
+          # - url: http://192.168.1.10:3000        # sonst: Docker-Host + HOST_PORT
+
+  middlewares:
+    sd-uploader-headers:
+      headers:
+        stsSeconds: 31536000
+        contentTypeNosniff: true
+        referrerPolicy: same-origin
+```
+
+Den passenden Ausschnitt der statischen Konfiguration (Entrypoints, Provider, Let's Encrypt)
+zeigt [`deploy/traefik/traefik.example.yml`](deploy/traefik/traefik.example.yml).
 
 ### 3. Jeder Benutzer am Handy
 
@@ -174,6 +273,7 @@ oder ändert sich `SECRET_KEY`, müssen alle Benutzer ihren API-Key neu eingeben
 | `web`: `npm test` | EXIF-Leser (liest nur den Dateianfang, liest bei Bedarf nach) |
 | `test/run-tests.sh` | Baut den Container und testet mit Playwright (**Android-/Pixel-7-Emulation**) gegen Mock-Immich (v2 und v3, nach offizieller OpenAPI-Spezifikation): Einzelbenutzer, Passwortschutz, Mehrbenutzer mit Mock-OIDC |
 | `test/run-immich-test.sh` | Startet ein **echtes Immich** (Server, Postgres, Redis) und eine simulierte a6000-Karte (3 Aufnahmetage, RAW+JPG, Bild ohne EXIF-Datum, Video) und prüft Vorschau, Teilimport, Datum ohne EXIF, automatische/eigene Albumnamen, Album pro Tag. Benötigt zusätzlich Python mit Pillow + piexif und ffmpeg |
+| `test/run-traefik-test.sh` | Startet ein **echtes Traefik v3** mit beiden Beispielen aus `deploy/traefik/` (Labels und dynamic-Datei) und führt die E2E-Tests durch den Proxy aus. Prüft außerdem, dass ein langsamer Upload (> 60 s) nur mit `readTimeout: 0` durchkommt |
 | `test/run-authentik-test.sh` | Startet ein **echtes authentik** (postgres, redis, server, worker), richtet Provider, Gruppen und Benutzer per API ein und testet den kompletten Login/Logout und die Benutzereinstellungen |
 
 Geprüft wird u. a.: Login, Gruppen-Beschränkung, erstes Einrichten, falscher API-Key, unerlaubter Host,
@@ -215,5 +315,6 @@ web/src/lib/controller.js Ablauf: Einlesen, Abgleich, Upload, Alben
 web/src/lib/exif.js       EXIF-Leser (Datum, Kamera, eingebettetes Vorschaubild)
 web/src/lib/thumbs.js     Vorschaubilder von der SD-Karte (lazy, max. 3 parallel)
 web/src/workers/          SHA-1 im Web Worker
+deploy/traefik/           Traefik-Beispiele (Labels, dynamic-Datei, statischer Ausschnitt)
 test/                     Mock-Immich, Mock-OIDC, authentik-Setup, E2E-Tests
 ```
