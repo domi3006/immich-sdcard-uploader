@@ -1,0 +1,37 @@
+# Testumgebung Mehrbenutzer: Mock-OIDC (wie authentik) + zwei Mock-Immich (v3 und v2) + Uploader
+name: sd-uploader-oidc-test
+services:
+  oidc:
+    image: node:22-alpine
+    volumes: ["./mock-oidc:/mock:ro"]
+    command: ["node", "/mock/server.js"]
+    environment:
+      ISSUER: http://oidc:9000/application/o/sd-uploader
+    ports: ["9000:9000"]
+  immich_a:
+    image: node:22-alpine
+    volumes: ["./mock-immich:/mock:ro"]
+    command: ["node", "/mock/server.js"]
+    environment: { MOCK_MAJOR: "3", MOCK_API_KEY: key-alice }
+    ports: ["2283:2283"]
+  immich_b:
+    image: node:22-alpine
+    volumes: ["./mock-immich:/mock:ro"]
+    command: ["node", "/mock/server.js"]
+    environment: { MOCK_MAJOR: "2", MOCK_API_KEY: key-bob }
+    ports: ["2284:2283"]
+  sd-uploader:
+    build: ..
+    environment:
+      PUBLIC_URL: http://localhost:3001
+      OIDC_ISSUER: http://oidc:9000/application/o/sd-uploader/
+      OIDC_CLIENT_ID: sdu-client
+      OIDC_CLIENT_SECRET: sdu-secret
+      OIDC_ALLOWED_GROUPS: uploader,family
+      ALLOWED_IMMICH_HOSTS: immich_a,immich_b
+      IMMICH_URL: http://immich_a:2283
+    volumes: ["sdu-data:/data"]
+    ports: ["3001:3000"]
+    depends_on: [oidc, immich_a, immich_b]
+volumes:
+  sdu-data:

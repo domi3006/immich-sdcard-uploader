@@ -1,0 +1,21 @@
+# Testumgebung: Mock-Immich + Uploader (aus dem echten Dockerfile gebaut)
+name: sd-uploader-test
+services:
+  immich_server:
+    image: node:22-alpine
+    environment:
+      MOCK_MAJOR: ${MOCK_MAJOR:-3}
+      MOCK_API_KEY: test-key
+    volumes:
+      - ./mock-immich:/mock:ro
+    command: ["node", "/mock/server.js"]
+    ports: ["2283:2283"]
+  sd-uploader:
+    build: ..
+    environment:
+      IMMICH_URL: http://immich_server:2283
+      IMMICH_API_KEY: test-key
+      APP_PASSWORD: ${APP_PASSWORD:-}
+      DEFAULT_ALBUM: Sony a6000
+    ports: ["3000:3000"]
+    depends_on: [immich_server]

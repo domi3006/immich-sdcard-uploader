@@ -1,0 +1,9 @@
+{
+  "name": "SD-Karte → Immich",
+  "short_name": "SD→Immich",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#12151b",
+  "theme_color": "#1b1f27",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

@@ -1,0 +1,29 @@
+name: immich-sd-uploader
+
+services:
+  sd-uploader:
+    build: .
+    image: immich-sd-uploader:latest
+    container_name: immich_sd_uploader
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "${HOST_PORT:-3000}:3000"
+    volumes:
+      # Benutzereinstellungen (verschlüsselte API-Keys) und automatisch erzeugter SECRET_KEY
+      - sdu-data:/data
+      # Optional für HTTPS im Container: Zertifikate einhängen und TLS_* in .env setzen
+      # - ./certs:/certs:ro
+    # Wenn Immich mit dem offiziellen docker-compose auf demselben Host läuft,
+    # dasselbe Netz nutzen, damit z. B. http://immich_server:2283 funktioniert:
+    # networks:
+    #   - default
+    #   - immich
+
+volumes:
+  sdu-data:
+
+# networks:
+#   immich:
+#     external: true
+#     name: immich_default

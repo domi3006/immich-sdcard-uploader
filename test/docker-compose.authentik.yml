@@ -1,0 +1,60 @@
+# Integrationstest mit ECHTEM authentik (+ 2 Mock-Immich + Uploader)
+name: sd-uploader-ak-test
+x-ak-env: &akenv
+  AUTHENTIK_SECRET_KEY: test-secret-key-0123456789abcdefghijklmnopqrstuvwxyz
+  AUTHENTIK_REDIS__HOST: redis
+  AUTHENTIK_POSTGRESQL__HOST: postgresql
+  AUTHENTIK_POSTGRESQL__USER: authentik
+  AUTHENTIK_POSTGRESQL__NAME: authentik
+  AUTHENTIK_POSTGRESQL__PASSWORD: authentik
+  AUTHENTIK_BOOTSTRAP_PASSWORD: Admin-Passw0rt!
+  AUTHENTIK_BOOTSTRAP_TOKEN: ak-bootstrap-token-0123456789
+  AUTHENTIK_BOOTSTRAP_EMAIL: admin@example.com
+  AUTHENTIK_ERROR_REPORTING__ENABLED: "false"
+  AUTHENTIK_DISABLE_UPDATE_CHECK: "true"
+  AUTHENTIK_DISABLE_STARTUP_ANALYTICS: "true"
+services:
+  postgresql:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: authentik, POSTGRES_PASSWORD: authentik, POSTGRES_DB: authentik }
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U authentik"], interval: 3s, retries: 20 }
+  redis:
+    image: redis:7-alpine
+  authentik:
+    image: ${AUTHENTIK_IMAGE:-beryju/authentik:2025.2.4}
+    command: server
+    environment: *akenv
+    ports: ["9000:9000"]
+    depends_on: { postgresql: { condition: service_healthy }, redis: { condition: service_started } }
+  authentik-worker:
+    image: ${AUTHENTIK_IMAGE:-beryju/authentik:2025.2.4}
+    command: worker
+    environment: *akenv
+    depends_on: { postgresql: { condition: service_healthy }, redis: { condition: service_started } }
+  immich_a:
+    image: node:22-alpine
+    volumes: ["./mock-immich:/mock:ro"]
+    command: ["node", "/mock/server.js"]
+    environment: { MOCK_MAJOR: "3", MOCK_API_KEY: key-alice }
+    ports: ["2283:2283"]
+  immich_b:
+    image: node:22-alpine
+    volumes: ["./mock-immich:/mock:ro"]
+    command: ["node", "/mock/server.js"]
+    environment: { MOCK_MAJOR: "2", MOCK_API_KEY: key-bob }
+    ports: ["2284:2283"]
+  sd-uploader:
+    build: ..
+    environment:
+      PUBLIC_URL: http://localhost:3002
+      OIDC_ISSUER: http://authentik:9000/application/o/sd-uploader/
+      OIDC_CLIENT_ID: sdu-client
+      OIDC_CLIENT_SECRET: sdu-secret-0123456789
+      OIDC_ALLOWED_GROUPS: uploader,family
+      ALLOWED_IMMICH_HOSTS: immich_a,immich_b
+      IMMICH_URL: http://immich_a:2283
+    volumes: ["sdu-data:/data"]
+    ports: ["3002:3000"]
+    depends_on: [immich_a, immich_b]
+volumes:
+  sdu-data:

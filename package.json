@@ -1,0 +1,12 @@
+{
+  "name": "immich-sd-uploader",
+  "version": "1.0.0",
+  "description": "Web-App: Bilder einer SD-Karte über Android-Chrome in Immich hochladen",
+  "private": true,
+  "license": "MIT",
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node server/server.js"
+  },
+  "engines": { "node": ">=20" }
+}
