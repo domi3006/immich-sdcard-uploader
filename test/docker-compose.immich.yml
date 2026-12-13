@@ -1,0 +1,41 @@
+# Integrationstest mit ECHTEM Immich (Server + Postgres + Redis) + Mock-OIDC + Uploader
+name: sd-uploader-immich-test
+services:
+  immich-server:
+    image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION:-release}
+    environment:
+      DB_HOSTNAME: database
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      DB_DATABASE_NAME: immich
+      REDIS_HOSTNAME: redis
+      IMMICH_MACHINE_LEARNING_ENABLED: "false"
+      TZ: Europe/Berlin
+    ports: ["2283:2283"]
+    depends_on: [database, redis]
+  database:
+    image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0
+    environment: { POSTGRES_PASSWORD: postgres, POSTGRES_USER: postgres, POSTGRES_DB: immich, POSTGRES_INITDB_ARGS: --data-checksums }
+    shm_size: 128mb
+  redis:
+    image: redis:7-alpine
+  oidc:
+    image: node:22-alpine
+    volumes: ["./mock-oidc:/mock:ro"]
+    command: ["node", "/mock/server.js"]
+    environment: { ISSUER: http://oidc:9000/application/o/sd-uploader }
+    ports: ["9000:9000"]
+  sd-uploader:
+    build: ..
+    environment:
+      PUBLIC_URL: http://localhost:3001
+      OIDC_ISSUER: http://oidc:9000/application/o/sd-uploader/
+      OIDC_CLIENT_ID: sdu-client
+      OIDC_CLIENT_SECRET: sdu-secret
+      IMMICH_URL: http://immich-server:2283
+      TZ: Europe/Berlin
+    volumes: ["sdu-data:/data"]
+    ports: ["3001:3000"]
+    depends_on: [oidc, immich-server]
+volumes:
+  sdu-data:

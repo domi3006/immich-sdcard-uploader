@@ -70,9 +70,10 @@ async function login(ctx, user) {
   return page;
 }
 
-async function uploadFiles(page, files) {
+async function uploadFiles(page, files, albumMode) {
   await page.setInputFiles('#in-files', files);
   await page.waitForFunction(() => /Bereit zum Hochladen|schon in Immich|Fehler/.test(document.getElementById('phase').textContent), null, { timeout: 60000 });
+  if (albumMode) await page.selectOption('#album-mode', albumMode);
   await page.click('#btn-upload');
   await page.waitForFunction(() => /Fertig|Abgebrochen/.test(document.getElementById('phase').textContent), null, { timeout: 60000 });
   return page.textContent('#phase');
@@ -127,8 +128,8 @@ async function saveSettings(page, { url, key, album }) {
     await page.click('#btn-settings-back');
     await page.waitForSelector('#conn.ok');
     check((await page.textContent('#conn')).includes('Immich 3.4.0'), 'Verbunden mit Alices Immich (v3)');
-    check(await page.inputValue('#album') === 'Alice a6000', 'Standard-Album aus Benutzereinstellungen');
     const ph = await uploadFiles(page, aliceFiles);
+    check((await page.inputValue('#album')).startsWith('Alice a6000-'), 'Album-Präfix aus Benutzereinstellungen: ' + (await page.inputValue('#album')));
     check(/3 hochgeladen, 0 doppelt, 0 Fehler/.test(ph), 'Alice lädt hoch: ' + ph);
 
     // Einstellungen erneut öffnen: Key wird nicht an den Browser gegeben
@@ -150,7 +151,7 @@ async function saveSettings(page, { url, key, album }) {
     check(r.status === 403, `Cross-Site-Anfrage (fremder Origin) wird abgelehnt (${r.status})`);
     const st = await j(MOCK_A + '/__state');
     check(st.assets.length === 3 && aliceFiles.every((f) => st.assets.some((a) => a.checksum === sha1(fs.readFileSync(f)))), 'Alices Dateien sind in Immich A');
-    check(st.albums.some((a) => a.albumName === 'Alice a6000' && a.assetIds.length === 3), 'Alices Album in Immich A');
+    check(st.albums.some((a) => a.albumName.startsWith('Alice a6000-') && a.assetIds.length === 3), 'Alices Album in Immich A');
   }
 
   // ---------------------------------------------------------- Bob: eigener Server (Immich v2)
@@ -162,13 +163,13 @@ async function saveSettings(page, { url, key, album }) {
     check(/Gespeichert – Immich 2\.4\.0/.test(msg), 'Bob speichert eigenen Server (v2): ' + msg);
     await page.click('#btn-settings-back');
     await page.waitForSelector('#conn.ok');
-    const ph = await uploadFiles(page, [...mkFiles('BOB', 2), aliceFiles[0]]);
+    const ph = await uploadFiles(page, [...mkFiles('BOB', 2), aliceFiles[0]], 'none');
     check(/3 hochgeladen/.test(ph), 'Bob lädt hoch (auch Alices Bild – anderer Server, daher neu): ' + ph);
     const b = await j(MOCK_B + '/__state');
     const a = await j(MOCK_A + '/__state');
     check(b.assets.length === 3 && a.assets.length === 3, `Dateien landen getrennt je Benutzer (A=${a.assets.length}, B=${b.assets.length})`);
     check(b.assets.every((x) => x.fields.deviceAssetId && x.fields.deviceId), 'v2-Pflichtfelder für Bobs Server gesetzt');
-    check(b.albums.length === 0, 'Bob ohne Album -> kein Album angelegt');
+    check(b.albums.length === 0, 'Bob wählt „Kein Album“ -> kein Album angelegt');
     await ctx.close();
   }
 
@@ -196,7 +197,8 @@ async function saveSettings(page, { url, key, album }) {
     await page.goto(APP_URL + '/');
     await page.waitForSelector('#conn.ok', { timeout: 15000 });
     check(await page.isVisible('#step-select'), 'Nach Neustart: Alice bleibt angemeldet und eingerichtet');
-    check(await page.inputValue('#album') === 'Alice Neu', 'Geänderte Einstellungen sind gespeichert');
+    const cfg = await page.evaluate(async () => (await fetch('app/config')).json());
+    check(cfg.albumPrefix === 'Alice Neu', 'Geänderte Einstellungen sind gespeichert (Album-Präfix)');
     await page.setInputFiles('#in-files', aliceFiles);
     await page.waitForFunction(() => /schon in Immich|Bereit|Fehler/.test(document.getElementById('phase').textContent));
     check(await page.textContent('#s-dup') === '3', 'Duplikate in Alices Immich erkannt');

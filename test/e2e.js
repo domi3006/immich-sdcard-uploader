@@ -93,7 +93,6 @@ async function waitPhase(page, re, timeout = 120000) {
     }
     check(allOk, 'JS-SHA-1 stimmt mit Node-crypto überein (inkl. Blockgrenzen)');
     check((await page.textContent('#conn')).includes(`Immich ${MAJOR}.`), 'Verbindungsstatus zeigt Immich-Version: ' + (await page.textContent('#conn')));
-    check(await page.inputValue('#album') === 'Sony a6000', 'Album aus DEFAULT_ALBUM vorausgefüllt');
     await ctx.close();
   }
 
@@ -107,6 +106,8 @@ async function waitPhase(page, re, timeout = 120000) {
     check(ph.includes('Bereit'), 'Analyse abgeschlossen: ' + ph);
     check(await page.textContent('#s-found') === '5', '5 Dateien erkannt (txt ignoriert)');
     check(await page.textContent('#s-new') === '5', '5 neu');
+    const albumName = await page.inputValue('#album');
+    check(/^kamera-2026\.07\.\d\d(-2026\.07\.\d\d)?$/.test(albumName), 'Automatischer Albumname mit ALBUM_PREFIX und Aufnahmedatum: ' + albumName);
     await page.click('#btn-upload');
     ph = await waitPhase(page, /Fertig|Abgebrochen/);
     check(/5 hochgeladen, 0 doppelt, 0 Fehler/.test(ph), 'Upload: ' + ph);
@@ -118,8 +119,8 @@ async function waitPhase(page, re, timeout = 120000) {
     check(okChecksums, 'Dateiinhalte unverändert angekommen (SHA-1)');
     const f0 = st.assets[0].fields;
     check(MAJOR < 3 ? !!(f0.deviceAssetId && f0.deviceId) : !('deviceAssetId' in f0), `Versionsabhängige Felder korrekt (${Object.keys(f0).join(',')})`);
-    const al = st.albums.find((a) => a.albumName === 'Sony a6000');
-    check(al && al.assetIds.length === 5, 'Album „Sony a6000“ angelegt und mit 5 Assets befüllt');
+    const al = st.albums.find((a) => a.albumName === albumName);
+    check(al && al.assetIds.length === 5, `Album „${albumName}“ angelegt und mit 5 Assets befüllt`);
     await ctx.close();
   }
 

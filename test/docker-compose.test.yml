@@ -16,6 +16,6 @@ services:
       IMMICH_URL: http://immich_server:2283
       IMMICH_API_KEY: test-key
       APP_PASSWORD: ${APP_PASSWORD:-}
-      DEFAULT_ALBUM: Sony a6000
+      ALBUM_PREFIX: kamera
     ports: ["3000:3000"]
     depends_on: [immich_server]

@@ -36,7 +36,7 @@ const cfg = {
   immichUrl: normUrl(env.IMMICH_URL),
   apiKey: env.IMMICH_API_KEY || '',
   appPassword: env.APP_PASSWORD || '',
-  defaultAlbum: env.DEFAULT_ALBUM || '',
+  albumPrefix: env.ALBUM_PREFIX || env.DEFAULT_ALBUM || '',
   insecureTls: bool(env.IMMICH_INSECURE_TLS),
   // Mehrbenutzer
   oidcIssuer: env.OIDC_ISSUER || '',
@@ -227,7 +227,7 @@ function serveStatic(req, res, urlPath) {
 function requireUser(req, res, { needConn = true } = {}) {
   if (MODE === 'single') {
     const user = { sub: 'local', name: null, email: '' };
-    const conn = { immichUrl: cfg.immichUrl, apiKey: cfg.apiKey, insecureTls: cfg.insecureTls, defaultAlbum: cfg.defaultAlbum };
+    const conn = { immichUrl: cfg.immichUrl, apiKey: cfg.apiKey, insecureTls: cfg.insecureTls, albumPrefix: cfg.albumPrefix };
     return { user, conn };
   }
   const user = sessions.read(req);
@@ -280,7 +280,7 @@ async function handleMe(req, res) {
     user: { name: user.name, email: user.email },
     settingsEditable: true,
     configured: !!store.getConnection(user.sub),
-    settings: store.getPublic(user.sub) || { immichUrl: '', hasApiKey: false, defaultAlbum: '', insecureTls: false },
+    settings: store.getPublic(user.sub) || { immichUrl: '', hasApiKey: false, albumPrefix: '', insecureTls: false },
     defaultImmichUrl: cfg.immichUrl || '',
     allowInsecureTls: cfg.allowInsecureTlsSetting,
     allowedHosts: cfg.allowedHosts,
@@ -298,14 +298,14 @@ async function handleSaveSettings(req, res) {
     if (!apiKey) throw new Error('API-Key fehlt');
     if (apiKey.length > 256 || /\s/.test(apiKey)) throw new Error('API-Key hat ein ungültiges Format');
     const insecureTls = cfg.allowInsecureTlsSetting && !!body.insecureTls;
-    const defaultAlbum = String(body.defaultAlbum || '').trim().slice(0, 200);
+    const albumPrefix = String(body.albumPrefix || '').trim().slice(0, 100);
     let result;
     try {
       result = await testConnection({ immichUrl, apiKey, insecureTls });
     } catch (e) {
       return send(res, 422, { error: `Verbindungstest fehlgeschlagen: ${e.message}` });
     }
-    store.save(ctx.user.sub, ctx.user, { immichUrl, apiKey: String(body.apiKey || '').trim() ? apiKey : '', defaultAlbum, insecureTls });
+    store.save(ctx.user.sub, ctx.user, { immichUrl, apiKey: String(body.apiKey || '').trim() ? apiKey : '', albumPrefix, insecureTls });
     log('settings saved', ctx.user.sub, immichUrl);
     send(res, 200, { ok: true, ...result, settings: store.getPublic(ctx.user.sub) });
   } catch (e) {
@@ -338,7 +338,7 @@ async function handleConfig(req, res) {
       userWarning: me.status === 200 ? null
         : me.status === 401 ? 'Immich lehnt den API-Key ab – bitte in den Einstellungen prüfen'
           : `Benutzerinfo nicht lesbar (HTTP ${me.status}) – API-Key-Rechte prüfen`,
-      defaultAlbum: conn.defaultAlbum,
+      albumPrefix: conn.albumPrefix,
     });
   } catch (e) {
     log('config error', e.message);

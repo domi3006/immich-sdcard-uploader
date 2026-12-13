@@ -2,8 +2,8 @@ name: immich-sd-uploader
 
 services:
   sd-uploader:
+    image: ghcr.io/domi3006/immich-sdcard-uploader:latest
     build: .
-    image: immich-sd-uploader:latest
     container_name: immich_sd_uploader
     restart: unless-stopped
     env_file: .env

@@ -48,7 +48,7 @@ class Store {
     return {
       immichUrl: u.immichUrl || '',
       hasApiKey: !!u.apiKeyEnc,
-      defaultAlbum: u.defaultAlbum || '',
+      albumPrefix: u.albumPrefix ?? u.defaultAlbum ?? '',
       insecureTls: !!u.insecureTls,
       updatedAt: u.updatedAt || null,
     };
@@ -59,7 +59,7 @@ class Store {
     const u = this.users[sub];
     if (!u || !u.immichUrl || !u.apiKeyEnc) return null;
     try {
-      return { immichUrl: u.immichUrl, apiKey: this.decrypt(u.apiKeyEnc), insecureTls: !!u.insecureTls, defaultAlbum: u.defaultAlbum || '' };
+      return { immichUrl: u.immichUrl, apiKey: this.decrypt(u.apiKeyEnc), insecureTls: !!u.insecureTls, albumPrefix: u.albumPrefix ?? u.defaultAlbum ?? '' };
     } catch {
       return null; // z. B. SECRET_KEY geändert
     }
@@ -72,14 +72,15 @@ class Store {
 
   save(sub, profile, settings) {
     const prev = this.users[sub] || {};
+    const { defaultAlbum, ...rest } = prev; // altes Feld (vor Album-Präfix)
     this.users[sub] = {
-      ...prev,
+      ...rest,
       sub,
       name: profile.name || prev.name || '',
       email: profile.email || prev.email || '',
       immichUrl: settings.immichUrl,
       apiKeyEnc: settings.apiKey ? this.encrypt(settings.apiKey) : prev.apiKeyEnc,
-      defaultAlbum: settings.defaultAlbum || '',
+      albumPrefix: settings.albumPrefix || '',
       insecureTls: !!settings.insecureTls,
       updatedAt: new Date().toISOString(),
     };

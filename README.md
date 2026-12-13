@@ -4,6 +4,12 @@ Lädt Fotos, RAWs und Videos von einer SD-Karte (z. B. aus der **Sony α6000**) 
 **Chrome-Browser eines Android-Handys** in **Immich** hoch. Auf dem Handy wird nichts installiert.
 Du brauchst nur einen USB-C-/Micro-USB-OTG-Kartenleser.
 
+> 🤝 **Gemeinsam entwickelt** von Dominik Laton ([@domi3006](https://github.com/domi3006)) und
+> **Claude** (KI-Assistent von Anthropic) in Claude Code: Dominik hat die Anforderungen und Ideen
+> eingebracht und die Richtung vorgegeben, Claude hat den Code geschrieben und getestet.
+
+[![Docker-Image](https://github.com/domi3006/immich-sdcard-uploader/actions/workflows/docker.yml/badge.svg)](https://github.com/domi3006/immich-sdcard-uploader/actions/workflows/docker.yml)
+
 ```
 [SD-Karte] → OTG-Leser → Android-Chrome ──HTTPS──► sd-uploader (Docker) ──► Immich des Benutzers
                                 │                         ▲
@@ -23,10 +29,18 @@ Du brauchst nur einen USB-C-/Micro-USB-OTG-Kartenleser.
 - Sony-Struktur wird verstanden: `DCIM/*MSDCF` (JPG + ARW), `PRIVATE/M4ROOT/CLIP` (XAVC-S-MP4),
   `PRIVATE/AVCHD/…/STREAM` (MTS). Vorschaubilder (`THMBNL`) und Verwaltungsdateien werden übersprungen.
 - Filter: Fotos / RAW / Videos
+- **Vorschau nach Aufnahmetagen**: Die Karte wird nach Tagen gruppiert (mit Vorschaubildern aus den
+  EXIF-Daten, RAW+JPG als ein Bild). Ganze Tage oder einzelne Bilder lassen sich abwählen, um nur einen
+  Teil der Karte zu importieren. Standard: alles ausgewählt. Schnellwahl „Alle / Keine / Nur neue“.
+- **Aufnahmedatum**: Hat ein Bild kein EXIF-Aufnahmedatum, wird das Datum der Datei auf der Karte
+  verwendet (als Kamera-Uhrzeit, sodass es in Immich richtig zwischen den übrigen Bildern einsortiert wird).
 - **Duplikaterkennung vor dem Upload** (SHA-1 im Browser + Immich `bulk-upload-check`)
 - Upload mit Fortschritt, 2 parallelen Uploads und automatischen Wiederholungen;
   große Videos werden ohne Zwischenspeicherung an Immich durchgestreamt
-- Optional: alle Bilder einem **Album** hinzufügen (Standard-Album pro Benutzer einstellbar)
+- **Alben**: ein Album für die Auswahl mit automatischem Namen **`<Präfix>-JJJJ.MM.TT`**
+  (bei mehreren Tagen `<Präfix>-JJJJ.MM.TT-JJJJ.MM.TT`), frei änderbarer Name, **ein Album pro
+  Aufnahmetag** oder kein Album. Präfix pro Benutzer einstellbar; ohne Präfix wird das Kameramodell
+  verwendet (`ILCE-6000` → `a6000`), sonst `kamera`.
 - Unterstützt Immich v1.1xx/v2.x und v3+/v4 – automatisch erkannt
 - Keine externen npm-Abhängigkeiten
 
@@ -52,8 +66,12 @@ Du brauchst nur einen USB-C-/Micro-USB-OTG-Kartenleser.
 ```bash
 cp .env.example .env
 nano .env       # Variante A: PUBLIC_URL, OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET
-docker compose up -d --build
+docker compose up -d
 ```
+
+`docker compose` verwendet das fertige Image `ghcr.io/domi3006/immich-sdcard-uploader:latest`
+(amd64 und arm64, z. B. Raspberry Pi), das die GitHub Action bei jedem Push auf `main` baut.
+Selbst bauen: `docker compose up -d --build`.
 
 Die App muss über **genau die `PUBLIC_URL`** aufgerufen werden (Redirect-URI!). Empfohlen ist dein
 vorhandener Reverse-Proxy (Nginx Proxy Manager, Traefik, Caddy …) mit HTTPS:
@@ -71,7 +89,7 @@ CA: Zertifikat einhängen und `NODE_EXTRA_CA_CERTS=/certs/ca.pem` setzen.
    - **API-Key**: in Immich unter *Kontoeinstellungen → API-Schlüssel → Neuer API-Schlüssel*.
      Rechte: `asset.upload`, `asset.read`, `user.read`, `album.read`, `album.create`, `albumAsset.create`
      (oder „Alle“)
-   - optional **Standard-Album**
+   - optional **Album-Präfix** für automatische Albumnamen (leer = Kameramodell, z. B. `a6000`)
    - **„Verbindung testen & speichern“**
 3. Später jederzeit über ⚙️ änderbar. Den Key leer lassen, um den gespeicherten zu behalten.
    „Meine gespeicherten Daten löschen“ entfernt URL, Key und Album des Benutzers.
@@ -88,8 +106,12 @@ setzen – siehe Variante B in `.env.example`. Läuft auch über reines HTTP im 
 1. SD-Karte mit OTG-Leser einstecken (Android meldet „USB-Speicher“).
 2. Dateitypen wählen → **„SD-Karte / Ordner wählen“** (HTTPS) bzw. **„Einzelne Dateien wählen“**
    (USB-Speicher → `DCIM/100MSDCF` → ⋮ → „Alle auswählen“).
-3. Die App prüft, was schon in Immich liegt: *gefunden / neu / schon in Immich*.
-4. Optional Album eintragen → **Hochladen**. Bildschirm an und Chrome im Vordergrund lassen.
+3. Die Vorschau zeigt die Bilder **nach Aufnahmetagen**. Im Hintergrund prüft die App, was schon in
+   Immich liegt („in Immich“). Tage über das Häkchen oder einzelne Bilder per Antippen ab- bzw. anwählen.
+4. Album wählen: automatischer Name (z. B. `a6000-2025.07.14`), eigener Name, ein Album pro Tag oder keins.
+5. **Hochladen**. Bildschirm an und Chrome im Vordergrund lassen.
+
+![Vorschau nach Aufnahmetagen](docs/screen-preview.png)
 
 ## Konfiguration (`.env`)
 
@@ -108,7 +130,7 @@ setzen – siehe Variante B in `.env.example`. Läuft auch über reines HTTP im 
 | `IMMICH_URL` | beide | Einzelbenutzer: Immich-Server; OIDC: Vorschlag in den Einstellungen |
 | `IMMICH_API_KEY` | Einzel, Pflicht | API-Key |
 | `APP_PASSWORD` | Einzel | Passwort (HTTP Basic Auth) |
-| `DEFAULT_ALBUM` | Einzel | vorausgefülltes Album |
+| `ALBUM_PREFIX` | Einzel | Präfix für automatische Albumnamen (leer = Kameramodell) |
 | `IMMICH_INSECURE_TLS` | Einzel | selbstsigniertes Immich-Zertifikat akzeptieren |
 | `HOST_PORT` | beide | Port auf dem Host (Standard 3000) |
 | `TLS_CERT_FILE` / `TLS_KEY_FILE` | beide | HTTPS direkt im Container |
@@ -130,6 +152,7 @@ oder ändert sich `SECRET_KEY`, müssen alle Benutzer ihren API-Key neu eingeben
 | Skript | Was |
 |---|---|
 | `test/run-tests.sh` | Baut den Container und testet mit Playwright (**Android-/Pixel-7-Emulation**) gegen Mock-Immich (v2 und v3, nach offizieller OpenAPI-Spezifikation): Einzelbenutzer, Passwortschutz, Mehrbenutzer mit Mock-OIDC |
+| `test/run-immich-test.sh` | Startet ein **echtes Immich** (Server, Postgres, Redis) und eine simulierte a6000-Karte (3 Aufnahmetage, RAW+JPG, Bild ohne EXIF-Datum, Video) und prüft Vorschau, Teilimport, Datum ohne EXIF, automatische/eigene Albumnamen, Album pro Tag. Benötigt zusätzlich Python mit Pillow + piexif und ffmpeg |
 | `test/run-authentik-test.sh` | Startet ein **echtes authentik** (postgres, redis, server, worker), richtet Provider, Gruppen und Benutzer per API ein und testet den kompletten Login/Logout und die Benutzereinstellungen |
 
 Geprüft wird u. a.: Login, Gruppen-Beschränkung, erstes Einrichten, falscher API-Key, unerlaubter Host,
@@ -138,8 +161,19 @@ abgelehnte gefälschte Cookies und Cross-Site-Anfragen, Ordner-Scan einer a6000-
 Duplikate, Alben, Zugriff ohne HTTPS.
 
 ```bash
-cd test && ./run-tests.sh && ./run-authentik-test.sh   # benötigt Docker, Node 20+ und Playwright
+cd test && ./run-tests.sh && ./run-immich-test.sh && ./run-authentik-test.sh   # benötigt Docker, Node 20+ und Playwright
 ```
+
+## Docker-Image (GitHub Action)
+
+`.github/workflows/docker.yml` führt bei jedem Push und Pull Request die Tests aus und baut danach das
+Image für `linux/amd64` und `linux/arm64`. Bei Pushes auf `main` bzw. Tags `v*` wird es nach
+`ghcr.io/domi3006/immich-sdcard-uploader` veröffentlicht (`latest`, Versionsnummer, Commit-SHA).
+Pull Requests werden nur gebaut, nicht veröffentlicht.
+
+Hinweis: Ein neues GHCR-Paket ist zunächst **privat**. Entweder unter *GitHub → Packages →
+immich-sdcard-uploader → Package settings* auf „Public“ stellen oder auf dem Server einmal
+`docker login ghcr.io` ausführen.
 
 ## Projektstruktur
 
@@ -148,6 +182,6 @@ server/server.js   Routen, Immich-Proxy, Einstellungen
 server/auth.js     OIDC-Login und Sitzungen
 server/store.js    Benutzereinstellungen (verschlüsselt)
 server/http.js     HTTP-Client-Helfer
-public/            Web-App (HTML/CSS/JS, Web Worker für Prüfsummen)
+public/            Web-App (HTML/CSS/JS, EXIF-Leser, Web Worker für Prüfsummen)
 test/              Mock-Immich, Mock-OIDC, authentik-Setup, E2E-Tests
 ```

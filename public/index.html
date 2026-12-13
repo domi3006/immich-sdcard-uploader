@@ -40,9 +40,10 @@
           <input type="password" id="set-key" placeholder="In Immich: Kontoeinstellungen → API-Schlüssel" autocomplete="new-password">
         </label>
         <p class="hint small">Benötigte Rechte: asset.upload, asset.read, user.read, album.read, album.create, albumAsset.create (oder „Alle“).</p>
-        <label class="field">Standard-Album (optional)
-          <input type="text" id="set-album" placeholder="z. B. Sony a6000">
+        <label class="field">Album-Präfix (optional)
+          <input type="text" id="set-album" placeholder="leer = Kameramodell, z. B. a6000">
         </label>
+        <p class="hint small">Automatische Albumnamen: <b>Präfix-JJJJ.MM.TT</b>, z. B. „a6000-2025.07.14“.</p>
         <label class="check" id="set-insecure-wrap" hidden><input type="checkbox" id="set-insecure"> Selbstsigniertes HTTPS-Zertifikat akzeptieren</label>
         <div id="settings-msg" class="msg" hidden></div>
         <button type="submit" id="btn-save" class="primary">Verbindung testen &amp; speichern</button>
@@ -71,17 +72,40 @@
     </section>
 
     <section class="card" id="step-review" hidden>
-      <h2>2. Prüfen &amp; hochladen</h2>
+      <h2>2. Auswählen &amp; hochladen</h2>
       <div class="stats">
-        <div><span id="s-found">0</span><small>gefunden</small></div>
+        <div><span id="s-sel">0</span><small>ausgewählt</small></div>
         <div><span id="s-new">–</span><small>neu</small></div>
         <div><span id="s-dup">–</span><small>schon in Immich</small></div>
         <div><span id="s-size">–</span><small>hochzuladen</small></div>
       </div>
+      <p class="hint small"><span id="s-found">0</span> Dateien auf der Karte gefunden, nach Aufnahmetagen gruppiert.
+        Standardmäßig ist alles ausgewählt – Tage oder einzelne Bilder abwählen, um nur einen Teil zu importieren.</p>
 
-      <label class="album">Album (optional)
-        <input type="text" id="album" placeholder="z. B. Sony a6000" autocomplete="off">
-      </label>
+      <div class="sel-tools">
+        <button type="button" id="sel-all" class="chip">Alle</button>
+        <button type="button" id="sel-none" class="chip">Keine</button>
+        <button type="button" id="sel-new" class="chip">Nur neue</button>
+        <button type="button" id="sel-expand" class="chip">Alle Tage aufklappen</button>
+      </div>
+      <div id="days" class="days"></div>
+
+      <div class="album-box">
+        <label class="field">Album
+          <select id="album-mode">
+            <option value="single">Ein Album für die Auswahl</option>
+            <option value="perday">Ein Album pro Aufnahmetag</option>
+            <option value="none">Kein Album</option>
+          </select>
+        </label>
+        <label class="field" id="album-name-wrap">Albumname
+          <span class="row">
+            <input type="text" id="album" autocomplete="off" placeholder="kamera-JJJJ.MM.TT">
+            <button type="button" id="album-auto" class="chip" title="Automatischen Namen verwenden">↺ auto</button>
+          </span>
+        </label>
+        <p class="hint small" id="album-hint"></p>
+      </div>
 
       <div class="progress-wrap">
         <div class="phase" id="phase">Bereit</div>
@@ -104,6 +128,7 @@
   </main>
 
   <script src="sha1.js"></script>
+  <script src="exif.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
