@@ -144,6 +144,10 @@ const dayBox = (page, day) => page.locator(`.day[data-day="${day}"]`);
   check(/schon in Immich/.test(await dayBox(page, '2025-07-14').locator('.day-info').textContent()), 'Bereits importierte Tage werden markiert');
   await page.click('#sel-new');
   check((await page.textContent('#s-sel')) === '2' && (await page.textContent('#s-new')) === '2', '„Nur neue“ wählt nur Tag 3 (Video + Foto)');
+  // Video-Kachel zeigt das Vorschaubild der Kamera (PRIVATE/M4ROOT/THMBNL/C0001T01.JPG)
+  await dayBox(page, '2025-07-16').locator('.day-toggle').click();
+  await page.waitForSelector('.day[data-day="2025-07-16"] .tile img', { timeout: 10000 });
+  check(await dayBox(page, '2025-07-16').locator('.tile img.sdthumb').count() === 1, 'Video-Kachel nutzt das Sony-Vorschaubild von der SD-Karte (THMBNL)');
   await page.selectOption('#album-mode', 'perday');
   check((await page.textContent('#album-hint')).includes('a6000-2025.07.16'), 'Album-pro-Tag-Vorschau: ' + (await page.textContent('#album-hint')));
   await page.click('#btn-upload');

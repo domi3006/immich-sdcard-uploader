@@ -3,3 +3,7 @@ node_modules/
 data/
 *.zip
 test/node_modules/
+web/dist/
+__pycache__/
+.pytest_cache/
+.venv/

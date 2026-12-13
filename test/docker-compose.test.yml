@@ -11,7 +11,7 @@ services:
     command: ["node", "/mock/server.js"]
     ports: ["2283:2283"]
   sd-uploader:
-    build: ..
+    image: ${SDU_IMAGE:-sd-uploader:test}  # gebaut von build-image.sh
     environment:
       IMMICH_URL: http://immich_server:2283
       IMMICH_API_KEY: test-key

@@ -26,7 +26,7 @@ services:
     environment: { ISSUER: http://oidc:9000/application/o/sd-uploader }
     ports: ["9000:9000"]
   sd-uploader:
-    build: ..
+    image: ${SDU_IMAGE:-sd-uploader:test}  # gebaut von build-image.sh
     environment:
       PUBLIC_URL: http://localhost:3001
       OIDC_ISSUER: http://oidc:9000/application/o/sd-uploader/

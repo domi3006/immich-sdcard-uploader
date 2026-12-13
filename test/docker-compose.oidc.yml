@@ -21,7 +21,7 @@ services:
     environment: { MOCK_MAJOR: "2", MOCK_API_KEY: key-bob }
     ports: ["2284:2283"]
   sd-uploader:
-    build: ..
+    image: ${SDU_IMAGE:-sd-uploader:test}  # gebaut von build-image.sh
     environment:
       PUBLIC_URL: http://localhost:3001
       OIDC_ISSUER: http://oidc:9000/application/o/sd-uploader/

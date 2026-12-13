@@ -17,8 +17,36 @@ env:
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
+  unit:
+    name: Unit-Tests (Python-Backend, React-Bibliotheken)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - name: pytest
+        working-directory: backend
+        run: |
+          pip install -r requirements-dev.txt
+          python -m pytest -q
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: React bauen + node --test
+        working-directory: web
+        run: |
+          npm ci
+          npm test
+          npm run build
+
   test:
-    name: Tests (Mock-Immich, Mock-OIDC, Android-Emulation)
+    name: E2E (Mock-Immich, Mock-OIDC, Android-Emulation)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -38,7 +66,7 @@ jobs:
   build:
     name: Image bauen und veröffentlichen
     runs-on: ubuntu-latest
-    needs: test
+    needs: [unit, test]
     timeout-minutes: 45
     permissions:
       contents: read

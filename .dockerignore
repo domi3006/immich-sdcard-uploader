@@ -1,5 +1,13 @@
 test
-node_modules
+docs
+**/node_modules
+web/dist
+backend/tests
+backend/.pytest_cache
+**/__pycache__
 .env
 .git
+.github
+.claude
 *.md
+data

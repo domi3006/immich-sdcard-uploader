@@ -1,0 +1,77 @@
+import { memo, useEffect, useRef } from 'react';
+import { setSelected, shotState } from '../lib/controller.js';
+import { fmtDay, fmtSize } from '../lib/format.js';
+import { busy } from '../lib/store.js';
+import Tile from './Tile.jsx';
+
+// Stabile Handler auf Modulebene: memoisierte Kacheln bekommen immer dieselbe Funktion
+function toggleShot(shot) {
+  if (busy.get()) return;
+  setSelected([shot], !shot.selected);
+}
+
+function dayInfo(d, sel) {
+  let photos = 0;
+  let dup = 0;
+  let size = 0;
+  let unknown = false;
+  for (const s of d.shots) {
+    if (s.items[0].group !== 'video') photos++;
+    if (shotState(s) === 'dup') dup++;
+    for (const x of s.items) {
+      size += x.file.size;
+      if (!x.checked && x.state === 'pending') unknown = true;
+    }
+  }
+  const videos = d.shots.length - photos;
+  const parts = [];
+  if (photos) parts.push(`${photos} Foto${photos === 1 ? '' : 's'}`);
+  if (videos) parts.push(`${videos} Video${videos === 1 ? '' : 's'}`);
+  parts.push(fmtSize(size));
+  if (dup) parts.push(`${dup} schon in Immich`);
+  else if (!unknown) parts.push('alles neu');
+  if (sel !== d.shots.length) parts.push(`${sel} ausgewählt`);
+  return parts.join(' · ');
+}
+
+/**
+ * Ein Aufnahmetag. `rev` ändert sich, sobald sich eine Aufnahme dieses Tages ändert –
+ * dadurch rendert memo() nur die betroffenen Tage neu.
+ */
+// eslint-disable-next-line no-unused-vars
+function DayGroup({ day, rev, open, onToggleOpen }) {
+  const cbRef = useRef(null);
+  let sel = 0;
+  for (const s of day.shots) if (s.selected) sel++;
+  const all = sel === day.shots.length;
+  const some = sel > 0 && !all;
+
+  // indeterminate gibt es nur als DOM-Eigenschaft
+  useEffect(() => { cbRef.current.indeterminate = some; }, [some]);
+
+  const onCheck = (e) => {
+    if (busy.get()) return;
+    setSelected(day.shots, e.target.checked);
+  };
+
+  return (
+    <div className={open ? 'day open' : 'day'} data-day={day.day}>
+      <div className="day-head">
+        <label className="day-check"><input ref={cbRef} type="checkbox" className="day-cb" checked={all} onChange={onCheck} /></label>
+        <button type="button" className="day-toggle" onClick={() => onToggleOpen(day.day)}>
+          <span className="day-title">{fmtDay(day.date)}</span>
+          <span className="day-info">{dayInfo(day, sel)}</span>
+        </button>
+      </div>
+      {open ? (
+        <div className="grid">
+          {day.shots.map((s) => (
+            <Tile key={s.key} shot={s} selected={s.selected} status={shotState(s)} onToggle={toggleShot} />
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export default memo(DayGroup);

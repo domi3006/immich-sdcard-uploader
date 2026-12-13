@@ -10,6 +10,8 @@ Du brauchst nur einen USB-C-/Micro-USB-OTG-Kartenleser.
 
 [![Docker-Image](https://github.com/domi3006/immich-sdcard-uploader/actions/workflows/docker.yml/badge.svg)](https://github.com/domi3006/immich-sdcard-uploader/actions/workflows/docker.yml)
 
+Technik: **React-Oberfläche** (Vite) und **Python-Backend** (Starlette/uvicorn, httpx) in einem Container.
+
 ```
 [SD-Karte] → OTG-Leser → Android-Chrome ──HTTPS──► sd-uploader (Docker) ──► Immich des Benutzers
                                 │                         ▲
@@ -29,9 +31,18 @@ Du brauchst nur einen USB-C-/Micro-USB-OTG-Kartenleser.
 - Sony-Struktur wird verstanden: `DCIM/*MSDCF` (JPG + ARW), `PRIVATE/M4ROOT/CLIP` (XAVC-S-MP4),
   `PRIVATE/AVCHD/…/STREAM` (MTS). Vorschaubilder (`THMBNL`) und Verwaltungsdateien werden übersprungen.
 - Filter: Fotos / RAW / Videos
-- **Vorschau nach Aufnahmetagen**: Die Karte wird nach Tagen gruppiert (mit Vorschaubildern aus den
-  EXIF-Daten, RAW+JPG als ein Bild). Ganze Tage oder einzelne Bilder lassen sich abwählen, um nur einen
+- **Vorschau nach Aufnahmetagen**: Die Karte wird nach Tagen gruppiert (RAW+JPG als ein Bild). Ganze Tage oder einzelne Bilder lassen sich abwählen, um nur einen
   Teil der Karte zu importieren. Standard: alles ausgewählt. Schnellwahl „Alle / Keine / Nur neue“.
+- **Vorschaubilder direkt von der SD-Karte** – es wird kein Bild dekodiert oder verkleinert:
+  - Fotos: das von der Kamera in jede JPG-/ARW-Datei eingebettete Vorschau-JPEG; gelesen werden nur
+    dessen wenige KB.
+  - Videos: Sonys eigene Vorschaubilder aus `PRIVATE/M4ROOT/THMBNL/<Clip>T01.JPG`
+    (werden angezeigt, aber nicht hochgeladen).
+  - Nur Dateien ganz ohne Vorschau (z. B. fremde JPGs) werden im Browser verkleinert.
+  - Vorschaubilder laden erst, wenn die Kachel sichtbar wird.
+- **Schnelles Einlesen**: Für Aufnahmedatum, Kamera und Vorschau werden pro Datei nur die ersten
+  72 KB gelesen statt wie bisher 512 KB (bei Bedarf wird einmal nachgelesen), also etwa 7-mal weniger
+  Daten von der Karte.
 - **Aufnahmedatum**: Hat ein Bild kein EXIF-Aufnahmedatum, wird das Datum der Datei auf der Karte
   verwendet (als Kamera-Uhrzeit, sodass es in Immich richtig zwischen den übrigen Bildern einsortiert wird).
 - **Duplikaterkennung vor dem Upload** (SHA-1 im Browser + Immich `bulk-upload-check`)
@@ -42,7 +53,8 @@ Du brauchst nur einen USB-C-/Micro-USB-OTG-Kartenleser.
   Aufnahmetag** oder kein Album. Präfix pro Benutzer einstellbar; ohne Präfix wird das Kameramodell
   verwendet (`ILCE-6000` → `a6000`), sonst `kamera`.
 - Unterstützt Immich v1.1xx/v2.x und v3+/v4 – automatisch erkannt
-- Keine externen npm-Abhängigkeiten
+- Schlanke Oberfläche: nur React als Laufzeitabhängigkeit. Tausende Kacheln bleiben flüssig (memoisierte
+  Kacheln, gedrosselte Fortschrittsanzeige, `content-visibility`, Prüfsummen im Web Worker)
 
 ## Installation mit authentik (Mehrbenutzer)
 
@@ -79,7 +91,7 @@ vorhandener Reverse-Proxy (Nginx Proxy Manager, Traefik, Caddy …) mit HTTPS:
 (Nginx: `client_max_body_size 0;` und `proxy_request_buffering off;`).
 
 Der Uploader-Container muss authentik unter der Issuer-URL erreichen können. Bei einer eigenen
-CA: Zertifikat einhängen und `NODE_EXTRA_CA_CERTS=/certs/ca.pem` setzen.
+CA: Zertifikat einhängen und `SSL_CERT_FILE=/certs/ca.pem` setzen (gilt dann für authentik und Immich).
 
 ### 3. Jeder Benutzer am Handy
 
@@ -135,6 +147,9 @@ setzen – siehe Variante B in `.env.example`. Läuft auch über reines HTTP im 
 | `HOST_PORT` | beide | Port auf dem Host (Standard 3000) |
 | `TLS_CERT_FILE` / `TLS_KEY_FILE` | beide | HTTPS direkt im Container |
 
+**Update von Version 1 (Node.js):** Das Daten-Volume wird unverändert weiterverwendet. Gespeicherte
+Einstellungen, verschlüsselte API-Keys und Anmeldungen bleiben gültig.
+
 **Daten:** Benutzereinstellungen und der automatisch erzeugte Schlüssel liegen im Docker-Volume
 `sdu-data` (`/data/users.json`, `/data/secret.key`). Bitte mitsichern. Geht `secret.key` verloren
 oder ändert sich `SECRET_KEY`, müssen alle Benutzer ihren API-Key neu eingeben.
@@ -151,6 +166,8 @@ oder ändert sich `SECRET_KEY`, müssen alle Benutzer ihren API-Key neu eingeben
 
 | Skript | Was |
 |---|---|
+| `backend`: `python -m pytest` | Backend-Unit-Tests: alle Endpunkte gegen ein nachgebildetes Immich, Verschlüsselung/Sitzungen kompatibel zur Node.js-Version, URL-Prüfung |
+| `web`: `npm test` | EXIF-Leser (liest nur den Dateianfang, liest bei Bedarf nach) |
 | `test/run-tests.sh` | Baut den Container und testet mit Playwright (**Android-/Pixel-7-Emulation**) gegen Mock-Immich (v2 und v3, nach offizieller OpenAPI-Spezifikation): Einzelbenutzer, Passwortschutz, Mehrbenutzer mit Mock-OIDC |
 | `test/run-immich-test.sh` | Startet ein **echtes Immich** (Server, Postgres, Redis) und eine simulierte a6000-Karte (3 Aufnahmetage, RAW+JPG, Bild ohne EXIF-Datum, Video) und prüft Vorschau, Teilimport, Datum ohne EXIF, automatische/eigene Albumnamen, Album pro Tag. Benötigt zusätzlich Python mit Pillow + piexif und ffmpeg |
 | `test/run-authentik-test.sh` | Startet ein **echtes authentik** (postgres, redis, server, worker), richtet Provider, Gruppen und Benutzer per API ein und testet den kompletten Login/Logout und die Benutzereinstellungen |
@@ -164,9 +181,15 @@ Duplikate, Alben, Zugriff ohne HTTPS.
 cd test && ./run-tests.sh && ./run-immich-test.sh && ./run-authentik-test.sh   # benötigt Docker, Node 20+ und Playwright
 ```
 
+Die Skripte bauen das Image einmal über `test/build-image.sh` (`SKIP_BUILD=1` nutzt ein vorhandenes).
+Hinter einem TLS-Proxy: `CA_BUNDLE=/pfad/ca.crt ./run-tests.sh`.
+
+**Entwickeln:** `cd backend && IMMICH_URL=… IMMICH_API_KEY=… python -m sdu` (Port 3000) und
+`cd web && npm run dev`. Vite leitet `/app` und `/auth` an das Backend weiter.
+
 ## Docker-Image (GitHub Action)
 
-`.github/workflows/docker.yml` führt bei jedem Push und Pull Request die Tests aus und baut danach das
+`.github/workflows/docker.yml` führt bei jedem Push und Pull Request die Unit- und E2E-Tests aus und baut danach das
 Image für `linux/amd64` und `linux/arm64`. Bei Pushes auf `main` bzw. Tags `v*` wird es nach
 `ghcr.io/domi3006/immich-sdcard-uploader` veröffentlicht (`latest`, Versionsnummer, Commit-SHA).
 Pull Requests werden nur gebaut, nicht veröffentlicht.
@@ -178,10 +201,15 @@ immich-sdcard-uploader → Package settings* auf „Public“ stellen oder auf d
 ## Projektstruktur
 
 ```
-server/server.js   Routen, Immich-Proxy, Einstellungen
-server/auth.js     OIDC-Login und Sitzungen
-server/store.js    Benutzereinstellungen (verschlüsselt)
-server/http.js     HTTP-Client-Helfer
-public/            Web-App (HTML/CSS/JS, EXIF-Leser, Web Worker für Prüfsummen)
-test/              Mock-Immich, Mock-OIDC, authentik-Setup, E2E-Tests
+backend/sdu/app.py        Routen, Immich-Proxy (Upload-Streaming), Einstellungen, statische Dateien
+backend/sdu/auth.py       OIDC-Login und Sitzungen
+backend/sdu/store.py      Benutzereinstellungen (AES-256-GCM)
+backend/sdu/immich.py     Immich-API-Zugriff, Verbindungstest
+backend/tests/            pytest
+web/src/components/       React-Komponenten (Einstellungen, Auswahl, Tage/Kacheln, Album, Fortschritt)
+web/src/lib/controller.js Ablauf: Einlesen, Abgleich, Upload, Alben
+web/src/lib/exif.js       EXIF-Leser (Datum, Kamera, eingebettetes Vorschaubild)
+web/src/lib/thumbs.js     Vorschaubilder von der SD-Karte (lazy, max. 3 parallel)
+web/src/workers/          SHA-1 im Web Worker
+test/                     Mock-Immich, Mock-OIDC, authentik-Setup, E2E-Tests
 ```

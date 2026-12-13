@@ -2,9 +2,10 @@
 # Integrationstest gegen ein ECHTES authentik (startet postgres, redis, authentik, Mocks, Uploader).
 set -euo pipefail
 cd "$(dirname "$0")"
+[ "${SKIP_BUILD:-}" = 1 ] || ./build-image.sh >/dev/null
 F=docker-compose.authentik.yml
 trap 'docker compose -f $F down -v >/dev/null 2>&1' EXIT
-docker compose -f $F up -d --build >/dev/null
+docker compose -f $F up -d >/dev/null
 echo "Warte auf authentik …"
 for i in $(seq 1 90); do [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:9000/-/health/ready/)" = 200 ] && break; sleep 5; done
 node authentik-setup.js
