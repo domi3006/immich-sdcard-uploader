@@ -19,8 +19,8 @@ export default function App() {
   const [view, setView] = useState('loading'); // loading | login | settings | main
   const [settingsFirst, setSettingsFirst] = useState(false);
   const [conn, setConn] = useState({ cls: 'pending', text: 'Lade …' });
-  // Albummodus bleibt bei „Neue Auswahl“ erhalten
-  const [albumMode, setAlbumMode] = useState('single');
+  // Albummodus bleibt bei „Neue Auswahl“ erhalten. Standard: ein Album pro Aufnahmetag
+  const [albumMode, setAlbumMode] = useState('perday');
 
   const loadConfig = useCallback(async () => {
     setConn({ cls: 'pending', text: 'Verbinde mit Immich …' });

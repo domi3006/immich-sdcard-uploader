@@ -52,10 +52,13 @@ Technik: **React-Oberfläche** (Vite) und **Python-Backend** (Starlette/uvicorn,
 - **Duplikaterkennung vor dem Upload** (SHA-1 im Browser + Immich `bulk-upload-check`)
 - Upload mit Fortschritt, 2 parallelen Uploads und automatischen Wiederholungen;
   große Videos werden ohne Zwischenspeicherung an Immich durchgestreamt
-- **Alben**: ein Album für die Auswahl mit automatischem Namen **`<Präfix>-JJJJ.MM.TT`**
-  (bei mehreren Tagen `<Präfix>-JJJJ.MM.TT-JJJJ.MM.TT`), frei änderbarer Name, **ein Album pro
-  Aufnahmetag** oder kein Album. Präfix pro Benutzer einstellbar; ohne Präfix wird das Kameramodell
-  verwendet (`ILCE-6000` → `a6000`), sonst `kamera`.
+- **Alben** – Standard: **ein Album pro Aufnahmetag**, automatisch benannt **`<Präfix>-JJJJ.MM.TT`**.
+  - Jeder Tag hat in der Vorschau sein eigenes Albumfeld: Namen anpassen (z. B. „Hochzeit Anna“),
+    mit ↺ zurücksetzen oder leeren, damit dieser Tag kein Album bekommt.
+  - Alternativ: ein Album für die ganze Auswahl (automatisch `<Präfix>-JJJJ.MM.TT-JJJJ.MM.TT`,
+    frei änderbar) oder kein Album.
+  - Präfix pro Benutzer einstellbar; ohne Präfix wird das Kameramodell verwendet
+    (`ILCE-6000` → `a6000`), sonst `kamera`.
 - Unterstützt Immich v1.1xx/v2.x und v3+/v4 – automatisch erkannt
 - Schlanke Oberfläche: nur React als Laufzeitabhängigkeit. Tausende Kacheln bleiben flüssig (memoisierte
   Kacheln, gedrosselte Fortschrittsanzeige, `content-visibility`, Prüfsummen im Web Worker)
@@ -223,7 +226,8 @@ setzen – siehe Variante B in `.env.example`. Läuft auch über reines HTTP im 
    (USB-Speicher → `DCIM/100MSDCF` → ⋮ → „Alle auswählen“).
 3. Die Vorschau zeigt die Bilder **nach Aufnahmetagen**. Im Hintergrund prüft die App, was schon in
    Immich liegt („in Immich“). Tage über das Häkchen oder einzelne Bilder per Antippen ab- bzw. anwählen.
-4. Album wählen: automatischer Name (z. B. `a6000-2025.07.14`), eigener Name, ein Album pro Tag oder keins.
+4. Alben: standardmäßig eines pro Tag (z. B. `a6000-2025.07.14`). Den Namen direkt am Tag ändern oder leeren
+   (= kein Album). Alternativ ein gemeinsames Album oder keins.
 5. **Hochladen**. Bildschirm an und Chrome im Vordergrund lassen.
 
 ![Vorschau nach Aufnahmetagen](docs/screen-preview.png)

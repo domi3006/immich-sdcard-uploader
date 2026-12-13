@@ -308,8 +308,14 @@ function uploadOne(it, cfg, onProgress) {
   });
 }
 
-/** Liefert [{name, ids}] für die ausgewählten Bilder. */
-function albumPlan({ mode, name, prefix }) {
+/** Automatischer Albumname eines Aufnahmetags. */
+export const dayAlbumName = (prefix, day) => `${prefix}-${dayDots(day)}`;
+
+/**
+ * Liefert [{name, ids}] für die ausgewählten Bilder.
+ * album = {mode, name, prefix, dayNames: Map(Tag -> eigener Name; '' = kein Album für den Tag)}
+ */
+function albumPlan({ mode, name, prefix, dayNames }) {
   const uploaded = (it) => it.shot.selected && it.assetId && (it.state === 'done' || it.state === 'duplicate');
   if (mode === 'none') return [];
   if (mode === 'single') {
@@ -317,8 +323,8 @@ function albumPlan({ mode, name, prefix }) {
     return name && ids.length ? [{ name, ids }] : [];
   }
   return session.days
-    .map((d) => ({ name: `${prefix}-${dayDots(d.day)}`, ids: d.shots.flatMap((s) => s.items).filter(uploaded).map((x) => x.assetId) }))
-    .filter((a) => a.ids.length);
+    .map((d) => ({ name: (dayNames?.get(d.day) ?? dayAlbumName(prefix, d.day)).trim(), ids: d.shots.flatMap((s) => s.items).filter(uploaded).map((x) => x.assetId) }))
+    .filter((a) => a.name && a.ids.length);
 }
 
 /**

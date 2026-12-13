@@ -1,16 +1,15 @@
-import { dayDots } from '../lib/format.js';
-
 const MODES = [
-  ['single', 'Ein Album für die Auswahl'],
   ['perday', 'Ein Album pro Aufnahmetag'],
+  ['single', 'Ein Album für die ganze Auswahl'],
   ['none', 'Kein Album'],
 ];
 
-export default function AlbumOptions({ mode, onMode, name, edited, onName, onAuto, prefix, days, disabled }) {
+export default function AlbumOptions({ mode, onMode, name, edited, onName, onAuto, dayAlbums, disabled }) {
   let hint;
   if (mode === 'perday') {
-    const names = days.map((d) => `${prefix}-${dayDots(d)}`);
-    hint = names.length ? `Alben: ${names.slice(0, 4).join(', ')}${names.length > 4 ? ` … (+${names.length - 4})` : ''}` : '';
+    const names = dayAlbums.filter(Boolean);
+    const list = names.length ? `Alben: ${names.slice(0, 4).join(', ')}${names.length > 4 ? ` … (+${names.length - 4})` : ''}. ` : '';
+    hint = `${list}Namen direkt am jeweiligen Tag ändern – leeres Feld = kein Album für diesen Tag.`;
   } else if (mode === 'single') {
     hint = edited ? 'Eigener Name – „↺ auto“ setzt den automatischen Namen zurück.' : 'Automatischer Name – zum Ändern einfach überschreiben.';
   } else {

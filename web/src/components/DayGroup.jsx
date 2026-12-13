@@ -39,7 +39,7 @@ function dayInfo(d, sel) {
  * dadurch rendert memo() nur die betroffenen Tage neu.
  */
 // eslint-disable-next-line no-unused-vars
-function DayGroup({ day, rev, open, onToggleOpen }) {
+function DayGroup({ day, rev, open, onToggleOpen, albumName, albumCustom, onAlbumName, locked }) {
   const cbRef = useRef(null);
   let sel = 0;
   for (const s of day.shots) if (s.selected) sel++;
@@ -63,6 +63,23 @@ function DayGroup({ day, rev, open, onToggleOpen }) {
           <span className="day-info">{dayInfo(day, sel)}</span>
         </button>
       </div>
+      {albumName !== null && sel > 0 ? (
+        <div className="day-album">
+          <span className="day-album-icon" aria-hidden="true">📁</span>
+          <input
+            type="text"
+            className="day-album-name"
+            aria-label={`Album für ${fmtDay(day.date)}`}
+            placeholder="kein Album für diesen Tag"
+            value={albumName}
+            disabled={locked}
+            onChange={(e) => onAlbumName(day.day, e.target.value)}
+          />
+          {albumCustom ? (
+            <button type="button" className="chip day-album-auto" title="Automatischen Namen verwenden" disabled={locked} onClick={() => onAlbumName(day.day, null)}>↺</button>
+          ) : null}
+        </div>
+      ) : null}
       {open ? (
         <div className="grid">
           {day.shots.map((s) => (

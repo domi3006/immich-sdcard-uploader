@@ -1,6 +1,6 @@
 import { startTransition, useCallback, useState } from 'react';
 import {
-  albumPrefix, autoAlbumName, cancelUpload, immichConfig, reset, selectAll, selectNew, selectNone, selectedDays, startUpload,
+  albumPrefix, autoAlbumName, cancelUpload, dayAlbumName, immichConfig, reset, selectAll, selectNew, selectNone, selectedDays, startUpload,
 } from '../lib/controller.js';
 import { fmtSize } from '../lib/format.js';
 import { analyzing, busy, session, useSessionVersion, useStore } from '../lib/store.js';
@@ -42,6 +42,8 @@ export default function Review({ albumMode, setAlbumMode }) {
   // Aufgeklappte Tage: nur Abweichungen vom Standard merken (Standard: nur bei genau einem Tag offen)
   const [openOverrides, setOpenOverrides] = useState(() => new Map());
   const [customName, setCustomName] = useState(null);
+  // Eigene Albumnamen pro Tag (nur Abweichungen vom automatischen Namen)
+  const [dayNames, setDayNames] = useState(() => new Map());
   const [lastFailed, setLastFailed] = useState(0);
 
   const days = session.days;
@@ -60,6 +62,16 @@ export default function Review({ albumMode, setAlbumMode }) {
     });
   }, []);
 
+  // Stabil für memoisierte Tage (rerender-functional-setstate); null = automatischer Name
+  const setDayName = useCallback((day, value) => {
+    setDayNames((m) => {
+      const next = new Map(m);
+      if (value === null) next.delete(day);
+      else next.set(day, value);
+      return next;
+    });
+  }, []);
+
   const toggleAll = () => {
     const open = !allOpen;
     startTransition(() => setOpenOverrides(new Map(days.map((d) => [d.day, open]))));
@@ -71,6 +83,8 @@ export default function Review({ albumMode, setAlbumMode }) {
   const selDays = selectedDays();
   const autoName = autoAlbumName(prefix);
   const albumName = customName ?? autoName;
+  const perDay = albumMode === 'perday';
+  const dayAlbumOf = (day) => dayNames.get(day) ?? dayAlbumName(prefix, day);
 
   let uploadDisabled;
   if (isBusy) uploadDisabled = true;
@@ -78,7 +92,7 @@ export default function Review({ albumMode, setAlbumMode }) {
   else uploadDisabled = !st.todo && !(albumMode !== 'none' && st.anyAsset);
 
   async function upload() {
-    const failed = await startUpload({ mode: albumMode, name: albumName.trim(), prefix });
+    const failed = await startUpload({ mode: albumMode, name: albumName.trim(), prefix, dayNames });
     setLastFailed(failed);
   }
 
@@ -101,7 +115,19 @@ export default function Review({ albumMode, setAlbumMode }) {
         <button type="button" id="sel-expand" className="chip" onClick={toggleAll}>{allOpen ? 'Alle Tage zuklappen' : 'Alle Tage aufklappen'}</button>
       </div>
       <div id="days" className="days">
-        {days.map((d) => <DayGroup key={d.day} day={d} rev={d.rev} open={isOpen(d.day)} onToggleOpen={toggleOpen} />)}
+        {days.map((d) => (
+          <DayGroup
+            key={d.day}
+            day={d}
+            rev={d.rev}
+            open={isOpen(d.day)}
+            onToggleOpen={toggleOpen}
+            albumName={perDay ? dayAlbumOf(d.day) : null}
+            albumCustom={dayNames.has(d.day)}
+            onAlbumName={setDayName}
+            locked={isBusy}
+          />
+        ))}
       </div>
 
       <AlbumOptions
@@ -111,8 +137,7 @@ export default function Review({ albumMode, setAlbumMode }) {
         edited={customName !== null}
         onName={setCustomName}
         onAuto={() => setCustomName(null)}
-        prefix={prefix}
-        days={selDays}
+        dayAlbums={perDay ? selDays.map(dayAlbumOf) : []}
         disabled={isBusy}
       />
 

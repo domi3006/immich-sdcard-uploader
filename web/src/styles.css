@@ -138,3 +138,11 @@ button.chip {
 .tile .vid {
   position: absolute; bottom: 22px; left: 5px; font-size: .9rem; text-shadow: 0 0 3px #000;
 }
+/* Album pro Tag */
+.day-album { display: flex; align-items: center; gap: 6px; padding: 0 10px 10px 12px; }
+.day-album-icon { font-size: 1rem; opacity: .8; }
+.day-album input {
+  flex: 1; min-width: 0; padding: 8px 10px; font: inherit; font-size: .9rem; color: var(--fg);
+  background: #12151b; border: 1px solid var(--line); border-radius: 8px;
+}
+.day-album input:placeholder-shown { border-style: dashed; }

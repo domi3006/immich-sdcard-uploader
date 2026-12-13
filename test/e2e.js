@@ -106,8 +106,11 @@ async function waitPhase(page, re, timeout = 120000) {
     check(ph.includes('Bereit'), 'Analyse abgeschlossen: ' + ph);
     check(await page.textContent('#s-found') === '5', '5 Dateien erkannt (txt ignoriert)');
     check(await page.textContent('#s-new') === '5', '5 neu');
-    const albumName = await page.inputValue('#album');
-    check(/^kamera-2026\.07\.\d\d(-2026\.07\.\d\d)?$/.test(albumName), 'Automatischer Albumname mit ALBUM_PREFIX und Aufnahmedatum: ' + albumName);
+    check(await page.inputValue('#album-mode') === 'perday', 'Standard: ein Album pro Aufnahmetag');
+    const dayAlbums = await page.$$eval('.day-album-name', (els) => els.map((e) => e.value));
+    const dayCount = await page.locator('.day').count();
+    check(dayAlbums.length === dayCount && dayAlbums.every((n) => /^kamera-2026\.07\.\d\d$/.test(n)),
+      `Jeder Tag hat einen automatischen Albumnamen mit ALBUM_PREFIX: ${dayAlbums.join(', ')}`);
     await page.click('#btn-upload');
     ph = await waitPhase(page, /Fertig|Abgebrochen/);
     check(/5 hochgeladen, 0 doppelt, 0 Fehler/.test(ph), 'Upload: ' + ph);
@@ -123,8 +126,10 @@ async function waitPhase(page, re, timeout = 120000) {
     const stackNames = st.stacks.map((x) => x.assetIds.map((id) => byId[id]).join('+')).sort();
     check(JSON.stringify(stackNames) === JSON.stringify(['DSC00001.JPG+DSC00001.ARW', 'DSC00002.JPG+DSC00002.ARW']),
       `RAW+JPG-Paare in Immich gestapelt, JPG als Titelbild: ${stackNames.join(', ')}`);
-    const al = st.albums.find((a) => a.albumName === albumName);
-    check(al && al.assetIds.length === 5, `Album „${albumName}“ angelegt und mit 5 Assets befüllt`);
+    const albumNames = st.albums.map((a) => a.albumName).sort();
+    const total = st.albums.reduce((n, a) => n + a.assetIds.length, 0);
+    check(JSON.stringify(albumNames) === JSON.stringify([...dayAlbums].sort()) && total === 5,
+      `Ein Album pro Tag angelegt (${albumNames.join(', ')}), zusammen 5 Assets`);
     await ctx.close();
   }
 
@@ -192,6 +197,7 @@ async function waitPhase(page, re, timeout = 120000) {
     await page.setInputFiles('#in-files', [extra, dcim[0]]);
     let ph = await waitPhase(page, /Bereit zum Hochladen|Fehler/);
     check(await page.textContent('#s-new') === '1' && await page.textContent('#s-dup') === '1', 'JS-SHA-1 im Worker erkennt Duplikat korrekt');
+    await page.selectOption('#album-mode', 'single');
     await page.fill('#album', 'Urlaub');
     await page.click('#btn-upload');
     ph = await waitPhase(page, /Fertig|Abgebrochen/);
