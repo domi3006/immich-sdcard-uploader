@@ -358,6 +358,36 @@ def create_app(cfg: config_mod.Config | None = None) -> Starlette:
             return send(502, {"error": str(e)})
         return send(200, {"albumId": found["id"], "added": added})
 
+    async def stack(request: Request) -> Response:
+        """Fasst zusammengehörige Dateien (z. B. JPG + ARW) in Immich zu einem Stapel zusammen.
+        Die erste ID wird das Titelbild des Stapels."""
+        ctx = require_user(request)
+        if isinstance(ctx, Response):
+            return ctx
+        user, conn = ctx
+        try:
+            body = await read_json(request, 64 * 1024)
+        except BadBody as e:
+            return send(400, {"error": str(e)})
+        ids = body.get("assetIds")
+        if not isinstance(ids, list) or not all(isinstance(x, str) and x for x in ids) or not 2 <= len(set(ids)) <= 50:
+            return send(400, {"error": "assetIds: 2 bis 50 IDs erwartet"})
+        ids = list(dict.fromkeys(ids))
+        try:
+            status, res = await immich.json(conn, "POST", "/stacks", {"assetIds": ids})
+            if status == 404:  # Immich vor v1.112: Stapel über stackParentId
+                status, res = await immich.json(conn, "PUT", "/assets", {"ids": ids[1:], "stackParentId": ids[0]})
+                if status in (200, 204):
+                    return send(200, {"stackId": None, "primaryAssetId": ids[0]})
+        except ImmichError as e:
+            return send(502, {"error": str(e)})
+        if status in (401, 403):
+            return send(502, {"error": "API-Key hat kein Recht zum Stapeln („stack.create“, „asset.update“)"})
+        if status not in (200, 201) or not isinstance(res, dict):
+            msg = res.get("message") if isinstance(res, dict) else None
+            return send(502, {"error": f"Stapel nicht anlegbar (HTTP {status}){': ' + str(msg) if msg else ''}"})
+        return send(200, {"stackId": res.get("id"), "primaryAssetId": res.get("primaryAssetId", ids[0])})
+
     # ------------------------------------------------------------ Statische Dateien (React-Build)
     def static(request: Request) -> Response:
         rel = request.url.path
@@ -389,6 +419,7 @@ def create_app(cfg: config_mod.Config | None = None) -> Starlette:
         ("/app/check", "POST"): check,
         ("/app/upload", "POST"): upload,
         ("/app/album", "POST"): album,
+        ("/app/stack", "POST"): stack,
     }
     if mode == "oidc":
         app_routes[("/app/settings", "PUT")] = save_settings

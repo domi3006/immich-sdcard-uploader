@@ -32,6 +32,9 @@ def fake_immich(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json=[{"id": "al-1", "albumName": "vorhanden"}])
     if p == "/api/albums" and request.method == "POST":
         return httpx.Response(201, json={"id": "al-2", "albumName": json.loads(request.content)["albumName"]})
+    if p == "/api/stacks" and request.method == "POST":
+        ids = json.loads(request.content)["assetIds"]
+        return httpx.Response(201, json={"id": "st-1", "primaryAssetId": ids[0], "assets": [{"id": i} for i in ids]})
     if p.startswith("/api/albums/") and p.endswith("/assets"):
         ids = json.loads(request.content)["ids"]
         return httpx.Response(200, json=[{"id": i, "success": True} for i in ids])
@@ -120,3 +123,11 @@ def test_oidc_mode_requires_login(make_client):
                     IMMICH_URL="", IMMICH_API_KEY="")
     assert c.get("/app/me").json() == {"mode": "oidc", "user": None, "providerName": "authentik", "login": "auth/login"}
     assert c.get("/app/config").status_code == 401
+
+
+def test_stack(make_client):
+    c = make_client()
+    r = c.post("/app/stack", json={"assetIds": ["jpg", "arw"]})
+    assert r.json() == {"stackId": "st-1", "primaryAssetId": "jpg"}
+    assert c.post("/app/stack", json={"assetIds": ["nur-eins"]}).status_code == 400
+    assert c.post("/app/stack", json={"assetIds": ["a", "a"]}).status_code == 400

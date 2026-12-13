@@ -15,6 +15,7 @@ const PORT = parseInt(process.env.PORT || '2283', 10);
 const assets = new Map(); // id -> {checksum, filename, fields, size}
 const byChecksum = new Map(); // hex -> id
 const albums = new Map(); // id -> {id, albumName, assetIds:Set}
+const stacks = new Map(); // id -> {id, primaryAssetId, assetIds[]}
 const requests = [];
 
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
@@ -67,11 +68,12 @@ const server = http.createServer(async (req, res) => {
   if (p === '/__state') {
     return send(res, 200, {
       assets: [...assets.entries()].map(([id, a]) => ({ id, ...a })),
+      stacks: [...stacks.values()],
       albums: [...albums.values()].map((a) => ({ id: a.id, albumName: a.albumName, assetIds: [...a.assetIds] })),
       requests,
     });
   }
-  if (p === '/__reset') { assets.clear(); byChecksum.clear(); albums.clear(); requests.length = 0; return send(res, 200, {}); }
+  if (p === '/__reset') { assets.clear(); byChecksum.clear(); albums.clear(); stacks.clear(); requests.length = 0; return send(res, 200, {}); }
   if (p === '/__seed' && req.method === 'POST') {
     const { checksum, filename } = JSON.parse((await readBody(req)).toString());
     const id = crypto.randomUUID();
@@ -145,6 +147,17 @@ const server = http.createServer(async (req, res) => {
       a.assetIds.add(id);
       return { id, success: true };
     }));
+  }
+  if (p === '/api/stacks' && req.method === 'POST') {
+    const { assetIds, ...rest } = JSON.parse((await readBody(req)).toString());
+    if (Object.keys(rest).length) return send(res, 400, { message: Object.keys(rest).map((k) => `property ${k} should not exist`) });
+    if (!Array.isArray(assetIds) || assetIds.length < 2) return send(res, 400, { message: 'assetIds must contain at least 2 elements' });
+    if (assetIds.some((id) => !assets.has(id))) return send(res, 400, { message: 'Not found or no asset.update access' });
+    // bestehende Stapel dieser Assets werden zusammengeführt (wie in Immich)
+    for (const [id, st] of stacks) if (st.assetIds.some((x) => assetIds.includes(x))) stacks.delete(id);
+    const st = { id: crypto.randomUUID(), primaryAssetId: assetIds[0], assetIds };
+    stacks.set(st.id, st);
+    return send(res, 201, { id: st.id, primaryAssetId: st.primaryAssetId, assets: assetIds.map((id) => ({ id })) });
   }
   send(res, 404, { message: 'Not found' });
 });

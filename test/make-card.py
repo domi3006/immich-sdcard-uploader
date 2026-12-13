@@ -78,11 +78,12 @@ jpeg('DSC00002.JPG', (40, 120, 60), '2025-07-14 16:45:00', '2025-07-14 16:45:00'
 # Tag 2: 15.07.2025 – ein Bild OHNE EXIF-Datum (nur Dateidatum 18:00) und eins mit
 jpeg('DSC00003.JPG', (40, 60, 180), None, '2025-07-15 18:00:00')
 jpeg('DSC00004.JPG', (120, 120, 40), '2025-07-15 19:10:00', '2025-07-15 19:10:00')
-# Tag 3: 16.07.2025 – Video + Foto, dazu Sony-Vorschaubild, das übersprungen werden muss
+# Tag 3: 16.07.2025 – Video + Foto + reines RAW (nur ARW, kein JPG), dazu Sony-Vorschaubild, das übersprungen werden muss
 mp4 = os.path.join(clip, 'C0001.MP4')
 subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=320x240:rate=25:duration=2',
                 '-pix_fmt', 'yuv420p', '-map_metadata', '-1', mp4], check=True)
 os.utime(mp4, (local_ts('2025-07-16 12:00:00'), local_ts('2025-07-16 12:00:00')))
 jpeg('DSC00005.JPG', (200, 200, 200), '2025-07-16 12:05:00', '2025-07-16 12:05:00')
+arw('DSC00006.ARW', (150, 40, 150), '2025-07-16 12:10:00', '2025-07-16 12:10:00')
 Image.new('RGB', (160, 120)).save(os.path.join(thm, 'C0001T01.JPG'))
 print(root)

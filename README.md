@@ -45,6 +45,10 @@ Technik: **React-Oberfläche** (Vite) und **Python-Backend** (Starlette/uvicorn,
   Daten von der Karte.
 - **Aufnahmedatum**: Hat ein Bild kein EXIF-Aufnahmedatum, wird das Datum der Datei auf der Karte
   verwendet (als Kamera-Uhrzeit, sodass es in Immich richtig zwischen den übrigen Bildern einsortiert wird).
+- **RAW+JPG als Stapel in Immich**: JPG und ARW einer Aufnahme werden nach dem Upload über die
+  Stack-Funktion von Immich verbunden. Das JPG ist das Titelbild, das ARW liegt im Stapel dahinter
+  (in der Zeitleiste ein Bild). Wurde nur ein ARW aufgenommen (Kamera auf „RAW“), wird es ganz normal
+  als einzelnes Bild hochgeladen, mit Aufnahmedatum und Vorschaubild aus der RAW-Datei.
 - **Duplikaterkennung vor dem Upload** (SHA-1 im Browser + Immich `bulk-upload-check`)
 - Upload mit Fortschritt, 2 parallelen Uploads und automatischen Wiederholungen;
   große Videos werden ohne Zwischenspeicherung an Immich durchgestreamt
@@ -99,7 +103,7 @@ CA: Zertifikat einhängen und `SSL_CERT_FILE=/certs/ca.pem` setzen (gilt dann f�
 2. Beim ersten Mal öffnen sich die **Einstellungen**:
    - **Immich-Server-URL**, z. B. `https://immich.example.com`
    - **API-Key**: in Immich unter *Kontoeinstellungen → API-Schlüssel → Neuer API-Schlüssel*.
-     Rechte: `asset.upload`, `asset.read`, `user.read`, `album.read`, `album.create`, `albumAsset.create`
+     Rechte: `asset.upload`, `asset.read`, `asset.update`, `user.read`, `album.read`, `album.create`, `albumAsset.create`, `stack.create`
      (oder „Alle“)
    - optional **Album-Präfix** für automatische Albumnamen (leer = Kameramodell, z. B. `a6000`)
    - **„Verbindung testen & speichern“**

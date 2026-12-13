@@ -71,7 +71,7 @@ export default function Settings({ me, first, onSaved, onDeleted, onBack }) {
         <label className="field">API-Key
           <input type="password" id="set-key" placeholder={hasKey ? KEY_SAVED : KEY_NEW} required={!hasKey} autoComplete="new-password" value={key} onChange={(e) => setKey(e.target.value)} />
         </label>
-        <p className="hint small">Benötigte Rechte: asset.upload, asset.read, user.read, album.read, album.create, albumAsset.create (oder „Alle“).</p>
+        <p className="hint small">Benötigte Rechte: asset.upload, asset.read, user.read, album.read, album.create, albumAsset.create, stack.create, asset.update (oder „Alle“).</p>
         <label className="field">Album-Präfix (optional)
           <input type="text" id="set-album" placeholder="leer = Kameramodell, z. B. a6000" value={prefix} onChange={(e) => setPrefix(e.target.value)} />
         </label>

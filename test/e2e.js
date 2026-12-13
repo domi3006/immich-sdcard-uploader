@@ -119,6 +119,10 @@ async function waitPhase(page, re, timeout = 120000) {
     check(okChecksums, 'Dateiinhalte unverändert angekommen (SHA-1)');
     const f0 = st.assets[0].fields;
     check(MAJOR < 3 ? !!(f0.deviceAssetId && f0.deviceId) : !('deviceAssetId' in f0), `Versionsabhängige Felder korrekt (${Object.keys(f0).join(',')})`);
+    const byId = Object.fromEntries(st.assets.map((a) => [a.id, a.filename]));
+    const stackNames = st.stacks.map((x) => x.assetIds.map((id) => byId[id]).join('+')).sort();
+    check(JSON.stringify(stackNames) === JSON.stringify(['DSC00001.JPG+DSC00001.ARW', 'DSC00002.JPG+DSC00002.ARW']),
+      `RAW+JPG-Paare in Immich gestapelt, JPG als Titelbild: ${stackNames.join(', ')}`);
     const al = st.albums.find((a) => a.albumName === albumName);
     check(al && al.assetIds.length === 5, `Album „${albumName}“ angelegt und mit 5 Assets befüllt`);
     await ctx.close();

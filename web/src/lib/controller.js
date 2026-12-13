@@ -321,6 +321,29 @@ function albumPlan({ mode, name, prefix }) {
     .filter((a) => a.ids.length);
 }
 
+/**
+ * RAW+JPG derselben Aufnahme in Immich stapeln (Titelbild: JPG). Nur Aufnahmen, von denen in
+ * diesem Durchlauf etwas hochgeladen wurde – bereits vorhandene Stapel bleiben unangetastet.
+ */
+async function stackPairs(uploadedNow) {
+  const shots = new Set();
+  for (const it of uploadedNow) if (it.state === 'done' && it.shot.items.length > 1) shots.add(it.shot);
+  let stacked = 0;
+  for (const s of shots) {
+    if (cancelled) return;
+    if (!s.items.every((x) => x.assetId)) continue; // ein Teil ist fehlgeschlagen
+    setPhase(`Stapeln … ${stacked + 1}/${shots.size}`);
+    try {
+      await postJson('app/stack', { assetIds: s.items.map((x) => x.assetId) });
+      stacked++;
+    } catch (e) {
+      logLine(`Stapel ${s.title}: ${e.message}`, 'warn');
+      if (e.status === 502 && /Recht/.test(e.message)) return; // fehlendes Recht: nicht für jedes Paar wiederholen
+    }
+  }
+  if (stacked) logLine(`${stacked} RAW+JPG-Paar${stacked === 1 ? '' : 'e'} in Immich gestapelt`, 'ok');
+}
+
 let wakeLock = null;
 async function requestWakeLock() {
   try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch { /* egal */ }
@@ -399,6 +422,7 @@ export async function startUpload(album) {
     render();
     await Promise.all(Array.from({ length: Math.min(CONCURRENCY, todo.length) }, workerLoop));
 
+    if (!cancelled) await stackPairs(todo);
     if (!cancelled) {
       for (const a of albumPlan(album)) {
         setPhase(`Album „${a.name}“ wird befüllt …`);
