@@ -23,11 +23,12 @@ async function keyFor(email, password) {
 
 (async () => {
   let up = false;
-  for (let i = 0; i < 150 && !up; i++) {
+  const waitSec = Number(process.env.IMMICH_WAIT || 600);
+  for (let i = 0; i < waitSec / 2 && !up; i++) {
     try { up = (await fetch(IMMICH + '/api/server/ping')).ok; } catch { /* startet */ }
     if (!up) await new Promise((r) => setTimeout(r, 2000));
   }
-  if (!up) throw new Error('Immich ist nach 5 Minuten nicht erreichbar');
+  if (!up) throw new Error(`Immich ist nach ${waitSec} s nicht erreichbar`);
   await api('POST', '/auth/admin-sign-up', { email: 'alice@example.com', password: 'Alice-Pass1', name: 'Alice Immich' });
   const { accessToken } = await api('POST', '/auth/login', { email: 'alice@example.com', password: 'Alice-Pass1' });
   await api('POST', '/admin/users', { email: 'bob@example.com', password: 'Bob-Pass1', name: 'Bob Immich', shouldChangePassword: false }, accessToken);
