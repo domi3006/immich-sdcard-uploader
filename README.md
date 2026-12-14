@@ -328,3 +328,10 @@ web/src/workers/          SHA-1 im Web Worker
 deploy/traefik/           Traefik-Beispiele (Labels, dynamic-Datei, statischer Ausschnitt)
 test/                     Mock-Immich, Mock-OIDC, authentik-Setup, E2E-Tests
 ```
+
+## Lizenz
+
+[MIT](LICENSE) © 2026 Dominik Laton
+
+Die Lizenztexte der im Frontend gebündelten Bibliotheken (React u. a.) erzeugt der Build
+automatisch; der laufende Container liefert sie unter `/THIRD-PARTY-LICENSES.md` aus.
