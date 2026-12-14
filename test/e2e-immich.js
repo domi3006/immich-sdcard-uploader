@@ -163,6 +163,16 @@ const dayBox = (page, day) => page.locator(`.day[data-day="${day}"]`);
   check(await dayBox(page, '2025-07-16').locator('.tile img.sdthumb').count() === 1, 'Video-Kachel nutzt das Sony-Vorschaubild von der SD-Karte (THMBNL)');
   await page.selectOption('#album-mode', 'perday');
   check((await page.textContent('#album-hint')).includes('a6000-2025.07.16'), 'Album-pro-Tag-Vorschau: ' + (await page.textContent('#album-hint')));
+  // Tag 2 (schon importiert) dazunehmen, aber sein Albumfeld leeren -> kein Album für diesen Tag
+  await dayBox(page, '2025-07-15').locator('.day-cb').check();
+  const day2Album = dayBox(page, '2025-07-15').locator('.day-album-name');
+  check(await day2Album.inputValue() === 'a6000-2025.07.15', 'Tag 2: automatischer Albumname vorbelegt');
+  await day2Album.fill('');
+  check(await dayBox(page, '2025-07-15').locator('.day-album-auto').count() === 1, 'Geleertes Feld zeigt ↺ zum Zurücksetzen');
+  await dayBox(page, '2025-07-15').locator('.day-album-auto').click();
+  check(await day2Album.inputValue() === 'a6000-2025.07.15', '↺ stellt den automatischen Namen wieder her');
+  await day2Album.fill('');
+  check(!(await page.textContent('#album-hint')).includes('a6000-2025.07.15'), 'Geleerter Tag fehlt in der Albumliste: ' + (await page.textContent('#album-hint')));
   // eigener Name nur für diesen Tag
   await dayBox(page, '2025-07-16').locator('.day-album-name').fill('Ausflug Ostsee');
   check((await page.textContent('#album-hint')).includes('Ausflug Ostsee'), 'Eigener Albumname am Tag übernommen: ' + (await page.textContent('#album-hint')));
@@ -173,6 +183,7 @@ const dayBox = (page, day) => page.locator(`.day[data-day="${day}"]`);
   const a2 = al.find((a) => a.albumName === 'Ausflug Ostsee');
   check(a2 && a2.assetCount === 3, `Album pro Tag mit eigenem Namen „Ausflug Ostsee“ mit 3 Dateien (${a2 && a2.assetCount})`);
   check(!al.some((a) => a.albumName === 'a6000-2025.07.16'), 'Kein zusätzliches Auto-Album für den umbenannten Tag');
+  check(!al.some((a) => a.albumName === 'a6000-2025.07.15' || a.albumName === ''), 'Geleertes Albumfeld: für Tag 2 wird kein Album angelegt');
   check(!al.some((a) => a.albumName === 'a6000-2025.07.14'), 'Kein Album für abgewählte Tage');
   const mp4 = (await allAssets()).find((a) => a.originalFileName === 'C0001.MP4');
   check(mp4 && mp4.type === 'VIDEO', 'Video in Immich als VIDEO erkannt');
