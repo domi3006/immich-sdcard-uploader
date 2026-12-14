@@ -142,6 +142,9 @@ async function waitPhase(page, re, timeout = 120000) {
     check(await page.textContent('#s-dup') === '5', '5 als Duplikat markiert');
     const uploads = (await mock('/__state')).requests.filter((r) => r.path === '/api/assets' && r.method === 'POST').length;
     check(uploads === 5, 'Keine erneuten Uploads gesendet');
+    const reqs = (await mock('/__state')).requests;
+    check(reqs.some((r) => r.path === '/api/search/metadata') && !reqs.slice(-20).some((r) => r.path === '/api/assets/bulk-upload-check'),
+      'Schnellabgleich über Dateiname + Größe (keine Prüfsummen nötig)');
     await ctx.close();
   }
 
@@ -193,10 +196,13 @@ async function waitPhase(page, re, timeout = 120000) {
     check(sec.s === false && sec.subtle === false, `LAN-Aufruf ist kein Secure Context, kein crypto.subtle (${JSON.stringify(sec)})`);
     check(!(await page.isVisible('#btn-dir')), 'File-System-Access-Button ausgeblendet');
     check(await page.isVisible('#btn-files'), 'Datei-Auswahl als Fallback sichtbar');
+    // Metadaten-Suche nicht verfügbar -> Rückfall auf Prüfsummen (JS-SHA-1, da kein crypto.subtle)
+    await mock('/__config', { method: 'POST', body: JSON.stringify({ search: false }) });
     const extra = mk('DCIM/101MSDCF/DSC00100.JPG', 250_000);
     await page.setInputFiles('#in-files', [extra, dcim[0]]);
     let ph = await waitPhase(page, /Bereit zum Hochladen|Fehler/);
     check(await page.textContent('#s-new') === '1' && await page.textContent('#s-dup') === '1', 'JS-SHA-1 im Worker erkennt Duplikat korrekt');
+    check(/Schnellabgleich nicht möglich/.test(await page.textContent('#log')), 'Rückfall auf Prüfsummen wird gemeldet');
     await page.selectOption('#album-mode', 'single');
     await page.fill('#album', 'Urlaub');
     await page.click('#btn-upload');
