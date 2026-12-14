@@ -34,22 +34,51 @@ export function videoThumbClip(path) {
   return m ? m[1].toUpperCase() : null;
 }
 
-/** Durchläuft einen Ordner (File System Access API). Sony-Vorschauordner nur nach Videovorschauen. */
-export async function walkDir(dirHandle, prefix, out) {
+const GETFILE_CONCURRENCY = 8;
+
+/**
+ * Durchläuft einen Ordner (File System Access API). Sony-Vorschauordner nur nach Videovorschauen.
+ * Die Datei-Objekte werden je Ordner parallel geholt: jedes getFile() ist auf Android ein eigener
+ * Zugriff auf die Karte, nacheinander summiert sich das bei tausenden Dateien zu Minuten.
+ * onFound(anzahl) meldet den Fortschritt.
+ */
+export async function walkDir(dirHandle, prefix, out, onFound = () => {}) {
+  const files = [];
+  const dirs = [];
   for await (const entry of dirHandle.values()) {
     const p = `${prefix}/${entry.name}`;
     if (entry.kind === 'directory') {
-      if (entry.name.toUpperCase() === THUMB_DIR) await collectThumbs(entry, p, out);
-      else if (!pathSkipped(entry.name)) await walkDir(entry, p, out);
+      if (entry.name.toUpperCase() === THUMB_DIR) dirs.push([entry, p, true]);
+      else if (!pathSkipped(entry.name)) dirs.push([entry, p, false]);
     } else if (groupOf(entry.name)) {
-      out.push({ file: await entry.getFile(), path: p });
+      files.push([entry, p]);
     }
+  }
+  await addFiles(files, out, onFound);
+  for (const [entry, p, thumbs] of dirs) {
+    if (thumbs) await collectThumbs(entry, p, out, onFound);
+    else await walkDir(entry, p, out, onFound);
   }
 }
 
-async function collectThumbs(dirHandle, prefix, out) {
+async function collectThumbs(dirHandle, prefix, out, onFound) {
+  const files = [];
   for await (const entry of dirHandle.values()) {
     const p = `${prefix}/${entry.name}`;
-    if (entry.kind === 'file' && videoThumbClip(p)) out.push({ file: await entry.getFile(), path: p });
+    if (entry.kind === 'file' && videoThumbClip(p)) files.push([entry, p]);
   }
+  await addFiles(files, out, onFound);
+}
+
+async function addFiles(files, out, onFound) {
+  let next = 0;
+  const worker = async () => {
+    while (next < files.length) {
+      const [entry, path] = files[next++];
+      out.push({ file: await entry.getFile(), path });
+      if (out.length % 50 === 0) onFound(out.length);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(GETFILE_CONCURRENCY, files.length) }, worker));
+  onFound(out.length);
 }

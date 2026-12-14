@@ -27,9 +27,10 @@ export default function Picker() {
     try {
       const dir = await window.showDirectoryPicker({ id: 'sdcard', mode: 'read' });
       setHint('Durchsuche Ordner …');
+      const t0 = performance.now();
       const found = [];
-      await walkDir(dir, dir.name, found);
-      accept(found, groups);
+      await walkDir(dir, dir.name, found, (n) => setHint(`Durchsuche Ordner … ${n} Dateien gefunden`));
+      accept(found, groups, { scanMs: performance.now() - t0 });
     } catch (e) {
       if (e?.name === 'AbortError') return;
       setHint(pickHint);

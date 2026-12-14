@@ -7,6 +7,7 @@ import { readMeta } from './exif.js';
 import { baseName, groupOf, pathSkipped, videoThumbClip } from './files.js';
 import { dayDots, dayKey, floatingIso, fmtSize } from './format.js';
 import { checksum } from './hash.js';
+import { readAllMeta, shotKey } from './scan.js';
 import {
   analyzing, busy, clearLog, createStore, logLine, progress, session, sessionChanged, setCurrent, setPhase,
 } from './store.js';
@@ -80,7 +81,7 @@ export function reset(picked = false) {
 }
 
 /** Übernimmt gefundene Dateien [{file, path}] als neue Auswahl. */
-export async function accept(found, groups = { photo: true, raw: true, video: true }) {
+export async function accept(found, groups = { photo: true, raw: true, video: true }, { scanMs = 0 } = {}) {
   reset(true);
   clearLog();
   const seen = new Set();
@@ -102,6 +103,7 @@ export async function accept(found, groups = { photo: true, raw: true, video: tr
   }
   session.items = items;
   sessionChanged();
+  if (scanMs) logLine(`${found.length} Datei(en) in ${(scanMs / 1000).toFixed(1)} s gefunden.`);
   if (ignored) logLine(`${ignored} Datei(en) ignoriert (anderer Typ / Vorschaubild / leer).`);
   if (analysisRun) await analysisRun; // alte Analyse bricht wegen neuer Generation ab
   if (!items.length) {
@@ -110,8 +112,19 @@ export async function accept(found, groups = { photo: true, raw: true, video: tr
   }
   const myGen = session.gen;
   busy.set(true);
+  const t0 = performance.now();
   try {
-    await readAllMeta(items, myGen);
+    setPhase(`Aufnahmedaten lesen … 0/${items.length}`, 0, items.length);
+    const { noExif, reads } = await readAllMeta(items, {
+      readMeta,
+      shouldStop: () => myGen !== session.gen,
+      onProgress: (done, total) => setPhase(`Aufnahmedaten lesen … ${done}/${total}`, done, total),
+    });
+    if (myGen === session.gen) {
+      const sec = ((performance.now() - t0) / 1000).toFixed(1);
+      logLine(`Aufnahmedaten in ${sec} s gelesen (${reads} von ${items.length} Dateien geöffnet).`);
+      if (noExif) logLine(`${noExif} Bild(er) ohne EXIF-Aufnahmedatum – es wird das Dateidatum verwendet.`, 'warn');
+    }
   } finally { busy.set(false); }
   if (myGen !== session.gen) return;
   buildShots();
@@ -119,35 +132,13 @@ export async function accept(found, groups = { photo: true, raw: true, video: tr
   analyze();
 }
 
-async function readAllMeta(items, myGen) {
-  const total = items.length;
-  let noExif = 0;
-  for (let i = 0; i < total; i++) {
-    if (myGen !== session.gen) return;
-    const it = items[i];
-    if (i % 10 === 0) setPhase(`Aufnahmedaten lesen … ${i + 1}/${total}`, i, total);
-    it.meta = it.group === 'video' ? { date: null, thumb: null, orientation: 1 } : await readMeta(it.file);
-    if (it.meta.date) {
-      it.date = it.meta.date;
-      it.dateFromFile = false;
-    } else {
-      // Kein EXIF-Datum: Erstellungs-/Änderungsdatum der Datei verwenden
-      it.date = new Date(it.file.lastModified || Date.now());
-      it.dateFromFile = true;
-      if (it.group !== 'video') noExif++;
-    }
-  }
-  if (noExif) logLine(`${noExif} Bild(er) ohne EXIF-Aufnahmedatum – es wird das Dateidatum verwendet.`, 'warn');
-}
-
-const EXT_STRIP = /\.[^./]+$/;
 const photoFirst = (a, b) => (a.group === 'photo' ? -1 : 1) - (b.group === 'photo' ? -1 : 1);
 
 /** RAW+JPG mit gleichem Namen im gleichen Ordner bilden eine „Aufnahme“. */
 function buildShots() {
   const map = new Map();
   for (const it of session.items) {
-    const key = it.path.replace(EXT_STRIP, '').toLowerCase() + (it.group === 'video' ? '#v' : '');
+    const key = shotKey(it);
     let s = map.get(key);
     if (!s) { s = { key, items: [], selected: true }; map.set(key, s); }
     s.items.push(it);
