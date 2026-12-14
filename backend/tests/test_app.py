@@ -48,6 +48,7 @@ def make_client(tmp_path, monkeypatch):
         (static / "assets").mkdir(parents=True, exist_ok=True)
         (static / "index.html").write_text("<!doctype html><title>x</title>")
         (static / "assets" / "app-abc123.js").write_text("console.log(1)")
+        (static / "THIRD-PARTY-LICENSES.md").write_text("# Licenses")
         base = {"IMMICH_URL": "http://immich", "IMMICH_API_KEY": KEY, "STATIC_DIR": str(static), "DATA_DIR": str(tmp_path / "data")}
         # Immich-Clients auf das Fake umbiegen
         transport = httpx.MockTransport(fake_immich)
@@ -72,6 +73,8 @@ def test_health_and_static(make_client):
     assert "immutable" in r.headers["cache-control"]
     assert c.get("/../../etc/passwd").status_code == 404
     assert c.get("/nope.js").status_code == 404
+    r = c.get("/THIRD-PARTY-LICENSES.md")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/plain")
 
 
 def test_config_and_me(make_client):
