@@ -1,5 +1,7 @@
 name: Docker-Image
 
+# Jeder Pull Request gegen main durchläuft ALLE Tests. main ist geschützt:
+# Änderungen nur per Pull Request, Zusammenführen erst wenn alle Prüfungen grün sind.
 on:
   push:
     branches: [main]
@@ -18,7 +20,7 @@ env:
 
 jobs:
   unit:
-    name: Unit-Tests (Python-Backend, React-Bibliotheken)
+    name: Unit-Tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -28,7 +30,7 @@ jobs:
           python-version: '3.12'
           cache: pip
           cache-dependency-path: backend/requirements-dev.txt
-      - name: pytest
+      - name: pytest (Backend)
         working-directory: backend
         run: |
           pip install -r requirements-dev.txt
@@ -38,45 +40,65 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - name: React bauen + node --test
+      - name: node --test + Build (React)
         working-directory: web
         run: |
           npm ci
           npm test
           npm run build
 
-  test:
-    name: E2E (Mock-Immich, Mock-OIDC, Android-Emulation)
+  e2e-mock:
+    name: E2E Mock-Immich
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Playwright installieren
+      - uses: ./.github/actions/e2e-setup
+      - name: Mock-Immich v2/v3, Passwort, Mock-OIDC (Android-Emulation)
         working-directory: test
-        run: |
-          npm install --no-save --no-package-lock playwright@1
-          npx playwright install --with-deps chromium
-      - name: Tests ausführen
-        working-directory: test
-        run: ./run-tests.sh
+        run: SKIP_BUILD=1 ./run-tests.sh
 
-  traefik:
-    name: Traefik-Beispiele (Labels + dynamic-Datei, Upload-Timeout)
+  e2e-immich:
+    name: E2E echtes Immich
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - name: Traefik-Test (ohne Browser)
+      - uses: ./.github/actions/e2e-setup
+        with:
+          card-tools: 'true'
+      - name: Echtes Immich mit simulierter a6000-Karte
         working-directory: test
-        run: SKIP_E2E=1 ./run-traefik-test.sh
+        run: SKIP_BUILD=1 ./run-immich-test.sh
+
+  e2e-authentik:
+    name: E2E echtes authentik
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/e2e-setup
+      - name: Echtes authentik (Login, Gruppen, Einstellungen, Logout)
+        working-directory: test
+        run: SKIP_BUILD=1 ./run-authentik-test.sh
+
+  e2e-traefik:
+    name: E2E Traefik
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/e2e-setup
+      - name: Testhostnamen eintragen
+        run: echo '127.0.0.1 labels.localhost file.localhost' | sudo tee -a /etc/hosts
+      - name: Traefik v3 (Labels + dynamic-Datei, Upload-Timeout)
+        working-directory: test
+        run: SKIP_BUILD=1 ./run-traefik-test.sh
 
   build:
-    name: Image bauen und veröffentlichen
+    name: Docker-Image
     runs-on: ubuntu-latest
-    needs: [unit, test, traefik]
+    needs: [unit, e2e-mock, e2e-immich, e2e-authentik, e2e-traefik]
     timeout-minutes: 45
     permissions:
       contents: read
@@ -107,7 +129,7 @@ jobs:
             type=sha,format=short
             type=ref,event=pr
 
-      - name: Bauen (amd64 + arm64) und pushen
+      - name: Bauen (amd64 + arm64), auf main/Tags pushen
         uses: docker/build-push-action@v6
         with:
           context: .

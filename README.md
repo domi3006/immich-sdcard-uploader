@@ -297,7 +297,13 @@ Hinter einem TLS-Proxy: `CA_BUNDLE=/pfad/ca.crt ./run-tests.sh`.
 
 ## Docker-Image (GitHub Action)
 
-`.github/workflows/docker.yml` führt bei jedem Push und Pull Request die Unit- und E2E-Tests aus und baut danach das
+**Entwicklung nur über Pull Requests:** `main` ist geschützt, direkte Pushes sind gesperrt (auch für
+Admins). Jede Änderung kommt über einen eigenen Branch und einen Pull Request gegen `main`. Er lässt sich
+erst zusammenführen, wenn **alle Tests** grün sind und der Branch auf dem aktuellen `main` aufbaut.
+Die Historie bleibt linear: nur „Rebase and merge“, keine Merge-Commits.
+
+`.github/workflows/docker.yml` führt bei jedem Push und Pull Request alle Tests aus: Unit-Tests,
+E2E mit Mock-Immich, echtem Immich, echtem authentik und Traefik. Danach baut sie das
 Image für `linux/amd64` und `linux/arm64`. Bei Pushes auf `main` bzw. Tags `v*` wird es nach
 `ghcr.io/domi3006/immich-sdcard-uploader` veröffentlicht (`latest`, Versionsnummer, Commit-SHA).
 Pull Requests werden nur gebaut, nicht veröffentlicht.
