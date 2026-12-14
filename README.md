@@ -90,6 +90,8 @@ docker compose up -d
 
 `docker compose` verwendet das fertige Image `ghcr.io/domi3006/immich-sdcard-uploader:latest`
 (amd64 und arm64, z. B. Raspberry Pi), das die GitHub Action bei jedem Push auf `main` baut.
+Wer nur geprüfte Versionen möchte, trägt stattdessen eine Versionsnummer ein, z. B.
+`ghcr.io/domi3006/immich-sdcard-uploader:0.1` (siehe [Versionen](#versionen)).
 Selbst bauen: `docker compose up -d --build`.
 
 Die App muss über **genau die `PUBLIC_URL`** aufgerufen werden (Redirect-URI!). Empfohlen ist dein
@@ -254,7 +256,7 @@ setzen – siehe Variante B in `.env.example`. Läuft auch über reines HTTP im 
 | `HOST_PORT` | beide | Port auf dem Host (Standard 3000) |
 | `TLS_CERT_FILE` / `TLS_KEY_FILE` | beide | HTTPS direkt im Container |
 
-**Update von Version 1 (Node.js):** Das Daten-Volume wird unverändert weiterverwendet. Gespeicherte
+**Update von der früheren Node.js-Fassung:** Das Daten-Volume wird unverändert weiterverwendet. Gespeicherte
 Einstellungen, verschlüsselte API-Keys und Anmeldungen bleiben gültig.
 
 **Daten:** Benutzereinstellungen und der automatisch erzeugte Schlüssel liegen im Docker-Volume
@@ -311,6 +313,24 @@ Pull Requests werden nur gebaut, nicht veröffentlicht.
 Hinweis: Ein neues GHCR-Paket ist zunächst **privat**. Entweder unter *GitHub → Packages →
 immich-sdcard-uploader → Package settings* auf „Public“ stellen oder auf dem Server einmal
 `docker login ghcr.io` ausführen.
+
+## Versionen
+
+Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/): `vMAJOR.MINOR.PATCH`,
+z. B. `v0.1.0`. PATCH = nur Fehlerkorrekturen, MINOR = neue Funktionen ohne nötige Anpassungen,
+MAJOR = Änderungen, die eine Anpassung der Einrichtung erfordern (bei `0.x` noch jederzeit möglich).
+
+Ein Release entsteht auf GitHub unter *Releases → Draft a new release* mit einem neuen Tag `vX.Y.Z`
+auf `main`. Der Tag startet die Action; nach erfolgreichen Tests erscheinen die Images:
+
+| Image-Tag | Bedeutung |
+|---|---|
+| `0.1.0` | genau dieses Release |
+| `0.1` | neuestes Release der Reihe 0.1.x (Fehlerkorrekturen kommen automatisch) |
+| `latest` | aktueller Stand von `main` |
+| `sha-…` | ein bestimmter Commit |
+
+Bei jedem Release bitte auch `version` in `web/package.json` anpassen (per Pull Request).
 
 ## Projektstruktur
 
