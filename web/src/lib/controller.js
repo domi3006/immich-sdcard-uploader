@@ -7,6 +7,7 @@ import { readMeta } from './exif.js';
 import { baseName, groupOf, pathSkipped, videoThumbClip } from './files.js';
 import { dayDots, dayKey, floatingIso, fmtSize } from './format.js';
 import { checksum } from './hash.js';
+import { searchRanges } from './ranges.js';
 import { readAllMeta, shotKey } from './scan.js';
 import {
   analyzing, busy, clearLog, createStore, logLine, progress, session, sessionChanged, setCurrent, setPhase,
@@ -23,6 +24,7 @@ export const immichConfig = createStore(null);
 
 let cancelled = false;
 let analysisRun = null; // laufende Analyse (Promise) oder null
+let quickCheckOk = true; // Schnellabgleich (Name + Größe) möglich? Sonst Prüfsummen wie bisher
 const activeXhrs = new Set();
 
 // ------------------------------------------------------------------ Hilfen
@@ -71,6 +73,7 @@ export function reset(picked = false) {
   if (busy.get()) return;
   resetThumbs();
   session.gen++;
+  quickCheckOk = true;
   session.picked = picked;
   session.items = [];
   session.shots = [];
@@ -217,7 +220,47 @@ function updateIdlePhase() {
   else setPhase(todo ? 'Bereit zum Hochladen' : 'Alles schon in Immich ✓', 1, 1);
 }
 
-/** Berechnet Prüfsummen der AUSGEWÄHLTEN Dateien und gleicht sie mit Immich ab (im Hintergrund). */
+/**
+ * Schnellabgleich: fragt Immich nach Assets mit gleichem Dateinamen und gleicher Größe im
+ * Zeitraum der Aufnahmen. Die Dateien müssen dafür NICHT gelesen werden. Nicht gefundene
+ * Dateien gelten als neu – hat Immich sie doch schon (z. B. umbenannt), meldet der Upload
+ * sie als Duplikat. Liefert false, wenn der Schnellabgleich nicht verfügbar ist.
+ */
+async function quickCheck(todo, indexOf, myGen) {
+  setPhase(`Abgleich mit Immich (Dateiname + Größe) … ${todo.length} Dateien`, 0, 1);
+  let res;
+  try {
+    res = await postJson('app/known', {
+      ranges: searchRanges(todo),
+      files: todo.map((it) => ({ id: String(indexOf.get(it)), name: it.file.name, size: it.file.size })),
+    });
+  } catch (e) {
+    if (e.login || e.needsSettings) throw e;
+    quickCheckOk = false;
+    logLine(`Schnellabgleich nicht möglich (${e.message}) – Prüfsummen werden berechnet.`, 'warn');
+    return false;
+  }
+  if (myGen !== session.gen) return true; // inzwischen neue Auswahl – Ergebnis verwerfen
+  const results = res.results || [];
+  let trashed = 0;
+  for (const r of results) {
+    const it = session.items[Number(r.id)];
+    if (!it) continue;
+    it.state = 'duplicate';
+    it.assetId = r.assetId;
+    if (r.isTrashed) { trashed++; logLine(`${it.file.name}: liegt im Immich-Papierkorb`, 'warn'); }
+  }
+  for (const it of todo) it.checked = true;
+  if (res.complete === false) logLine('Sehr viele Assets im Zeitraum – nicht alle verglichen; Duplikate erkennt Immich beim Upload.', 'warn');
+  logLine(`Abgleich: ${results.length} von ${todo.length} Dateien schon in Immich${trashed ? ` (${trashed} im Papierkorb)` : ''}.`);
+  sessionChanged(new Set(todo.map((x) => x.shot)));
+  return true;
+}
+
+/**
+ * Gleicht die AUSGEWÄHLTEN Dateien mit Immich ab (im Hintergrund): zuerst per Schnellabgleich,
+ * nur wenn der nicht verfügbar ist über Prüfsummen (dafür muss jede Datei komplett gelesen werden).
+ */
 export function analyze() {
   if (analysisRun) return analysisRun;
   const myGen = session.gen;
@@ -230,6 +273,10 @@ export function analyze() {
       for (;;) {
         const todo = session.items.filter((x) => x.shot.selected && !x.checked);
         if (!todo.length) break;
+        if (quickCheckOk && await quickCheck(todo, indexOf, myGen)) {
+          if (cancelled || myGen !== session.gen) throw new Error('Abgebrochen');
+          continue;
+        }
         const total = todo.length;
         let batch = [];
         for (let i = 0; i < total; i++) {

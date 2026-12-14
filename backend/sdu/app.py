@@ -93,6 +93,11 @@ MIME = {
 }
 
 
+# Schnellabgleich: höchstens so viele Zeiträume bzw. Ergebnisseiten (à 1000 Assets) je Anfrage
+MAX_KNOWN_RANGES = 400
+MAX_KNOWN_PAGES = 200
+
+
 def create_app(cfg: config_mod.Config | None = None) -> Starlette:
     cfg = cfg or config_mod.load()
     config_mod.validate(cfg)
@@ -287,6 +292,50 @@ def create_app(cfg: config_mod.Config | None = None) -> Starlette:
             return send(status, {"error": (j.get("message") if isinstance(j, dict) else j) or "Fehler"})
         return send(200, j)
 
+    async def known(request: Request) -> Response:
+        """Schnellabgleich ohne Prüfsummen: sucht in Immich (Metadaten-Suche) im Zeitraum der Aufnahmen
+        nach Assets mit gleichem Dateinamen UND gleicher Dateigröße. Die Karte muss dafür nicht komplett
+        gelesen werden. Was hier nicht gefunden wird, erkennt Immich beim Upload selbst als Duplikat."""
+        ctx = require_user(request)
+        if isinstance(ctx, Response):
+            return ctx
+        try:
+            body = await read_json(request)
+        except BadBody as e:
+            return send(400, {"error": str(e)})
+        ranges = [r for r in body.get("ranges") or [] if isinstance(r, dict)
+                  and isinstance(r.get("after"), str) and isinstance(r.get("before"), str)][:MAX_KNOWN_RANGES]
+        files = [f for f in body.get("files") or [] if isinstance(f, dict) and isinstance(f.get("id"), str)
+                 and isinstance(f.get("name"), str) and isinstance(f.get("size"), int)]
+        if not ranges or not files:
+            return send(400, {"error": "ranges und files erforderlich"})
+        wanted = {(f["name"], f["size"]) for f in files}
+        found: dict[tuple[str, int], dict] = {}
+        pages = 0
+        for r in ranges:
+            page = 1
+            while page and pages < MAX_KNOWN_PAGES:
+                pages += 1
+                try:
+                    status, j = await immich.json(ctx[1], "POST", "/search/metadata", {
+                        "takenAfter": r["after"], "takenBefore": r["before"], "size": 1000, "page": page,
+                        "withExif": True, "withDeleted": True,
+                    })
+                except ImmichError as e:
+                    return send(502, {"error": str(e)})
+                if status != 200 or not isinstance(j, dict):
+                    return send(status if status >= 400 else 502,
+                                {"error": (j.get("message") if isinstance(j, dict) else j) or "Fehler"})
+                res = j.get("assets") or {}
+                for a in res.get("items") or []:
+                    key = (a.get("originalFileName"), (a.get("exifInfo") or {}).get("fileSizeInByte"))
+                    if key in wanted and key not in found:
+                        found[key] = {"assetId": a.get("id"), "isTrashed": bool(a.get("isTrashed"))}
+                nxt = res.get("nextPage")
+                page = int(nxt) if nxt else 0
+        results = [{"id": f["id"], **found[(f["name"], f["size"])]} for f in files if (f["name"], f["size"]) in found]
+        return send(200, {"results": results, "complete": pages < MAX_KNOWN_PAGES})
+
     async def upload(request: Request) -> Response:
         """Upload wird als Stream 1:1 an Immich durchgereicht (kein Zwischenspeichern)."""
         ctx = require_user(request)
@@ -421,6 +470,7 @@ def create_app(cfg: config_mod.Config | None = None) -> Starlette:
         ("/app/me", "GET"): me,
         ("/app/config", "GET"): get_config,
         ("/app/check", "POST"): check,
+        ("/app/known", "POST"): known,
         ("/app/upload", "POST"): upload,
         ("/app/album", "POST"): album,
         ("/app/stack", "POST"): stack,

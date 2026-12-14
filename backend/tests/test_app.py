@@ -23,6 +23,17 @@ def fake_immich(request: httpx.Request) -> httpx.Response:
     if p == "/api/assets/bulk-upload-check":
         assets = json.loads(request.content)["assets"]
         return httpx.Response(200, json={"results": [{"id": a["id"], "action": "accept"} for a in assets]})
+    if p == "/api/search/metadata":
+        q = json.loads(request.content)
+        assert q["withExif"] is True and q["withDeleted"] is True and q["size"] == 1000
+        # zwei Seiten: auf Seite 2 liegt der Treffer mit gleichem Namen UND gleicher Größe
+        items = {
+            1: [{"id": "x1", "originalFileName": "DSC1.JPG", "exifInfo": {"fileSizeInByte": 999}, "isTrashed": False}],
+            2: [{"id": "x2", "originalFileName": "DSC1.JPG", "exifInfo": {"fileSizeInByte": 100}, "isTrashed": False},
+                {"id": "x3", "originalFileName": "DSC2.ARW", "exifInfo": {"fileSizeInByte": 200}, "isTrashed": True},
+                {"id": "x4", "originalFileName": "DSC9.JPG", "exifInfo": None}],
+        }[q["page"]]
+        return httpx.Response(200, json={"assets": {"items": items, "nextPage": "2" if q["page"] == 1 else None}})
     if p == "/api/assets":
         body = request.read()
         assert int(request.headers["content-length"]) == len(body)
@@ -95,6 +106,19 @@ def test_check_upload_album(make_client):
     assert c.post("/app/album", json={"name": "vorhanden", "assetIds": ["1", "2"]}).json() == {"albumId": "al-1", "added": 2}
     assert c.post("/app/album", json={"name": "neu", "assetIds": ["1"]}).json() == {"albumId": "al-2", "added": 1}
     assert c.post("/app/album", json={"name": "", "assetIds": ["1"]}).status_code == 400
+
+
+def test_known_by_name_and_size(make_client):
+    c = make_client()
+    r = c.post("/app/known", json={
+        "ranges": [{"after": "2025-07-13T00:00:00.000Z", "before": "2025-07-16T00:00:00.000Z"}],
+        "files": [{"id": "0", "name": "DSC1.JPG", "size": 100}, {"id": "1", "name": "DSC2.ARW", "size": 200},
+                  {"id": "2", "name": "DSC3.JPG", "size": 100}, {"id": "3", "name": "DSC2.ARW", "size": 201}],
+    })
+    assert r.status_code == 200
+    assert r.json() == {"results": [{"id": "0", "assetId": "x2", "isTrashed": False},
+                                    {"id": "1", "assetId": "x3", "isTrashed": True}], "complete": True}
+    assert c.post("/app/known", json={"ranges": [], "files": []}).status_code == 400
 
 
 def test_origin_check(make_client):

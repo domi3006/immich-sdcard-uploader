@@ -147,10 +147,15 @@ const dayBox = (page, day) => page.locator(`.day[data-day="${day}"]`);
   check(a1 && a1.assetCount === 5, `Album „a6000-2025.07.14-2025.07.15“ mit 5 Dateien (${a1 && a1.assetCount})`);
 
   // ---------------------------------------------------------- 2. Gleiche Karte: „Nur neue“ + Album pro Tag
+  // Immich liest Dateigröße/EXIF nach dem Upload im Hintergrund; erst danach findet der Schnellabgleich die Dateien
+  for (let i = 0; i < 60 && !(await allAssets()).every((a) => a.exifInfo?.fileSizeInByte); i++) await new Promise((r) => { setTimeout(r, 1000); });
   await page.click('#btn-reset');
   await openCard(page);
   await waitPhase(page, /Bereit zum Hochladen|schon in Immich|Fehler/);
   check(/schon in Immich/.test(await dayBox(page, '2025-07-14').locator('.day-info').textContent()), 'Bereits importierte Tage werden markiert');
+  const log2 = await page.textContent('#log');
+  check(/Abgleich: 5 von 8 Dateien schon in Immich/.test(log2) && !/Schnellabgleich nicht möglich/.test(log2),
+    'Schnellabgleich (Dateiname + Größe) erkennt die 5 importierten Dateien im echten Immich');
   await page.click('#sel-new');
   check((await page.textContent('#s-sel')) === '3' && (await page.textContent('#s-new')) === '3', '„Nur neue“ wählt nur Tag 3 (Video + Foto + reines ARW)');
   // Video-Kachel zeigt das Vorschaubild der Kamera (PRIVATE/M4ROOT/THMBNL/C0001T01.JPG)

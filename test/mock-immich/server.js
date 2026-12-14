@@ -17,6 +17,7 @@ const byChecksum = new Map(); // hex -> id
 const albums = new Map(); // id -> {id, albumName, assetIds:Set}
 const stacks = new Map(); // id -> {id, primaryAssetId, assetIds[]}
 const requests = [];
+const config = { search: true }; // search=false: Metadaten-Suche fehlt (z. B. API-Key ohne asset.read)
 
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 
@@ -73,7 +74,8 @@ async function handle(req, res) {
       requests,
     });
   }
-  if (p === '/__reset') { assets.clear(); byChecksum.clear(); albums.clear(); stacks.clear(); requests.length = 0; return send(res, 200, {}); }
+  if (p === '/__reset') { assets.clear(); byChecksum.clear(); albums.clear(); stacks.clear(); requests.length = 0; config.search = true; return send(res, 200, {}); }
+  if (p === '/__config' && req.method === 'POST') { Object.assign(config, JSON.parse((await readBody(req)).toString())); return send(res, 200, config); }
   if (p === '/__seed' && req.method === 'POST') {
     const { checksum, filename } = JSON.parse((await readBody(req)).toString());
     const id = crypto.randomUUID();
@@ -95,6 +97,20 @@ async function handle(req, res) {
       return id ? { id: a.id, action: 'reject', reason: 'duplicate', assetId: id, isTrashed: false } : { id: a.id, action: 'accept' };
     });
     return send(res, 200, { results });
+  }
+
+  if (p === '/api/search/metadata' && req.method === 'POST') {
+    if (!config.search) return send(res, 403, { message: 'Missing required permission: asset.read', statusCode: 403 });
+    const q = JSON.parse((await readBody(req)).toString());
+    const size = Math.min(q.size || 250, 1000);
+    if (!ISO.test(q.takenAfter || '') || !ISO.test(q.takenBefore || '')) return send(res, 400, { message: 'takenAfter/takenBefore must be ISO' });
+    // Der Mock kennt keine EXIF-Daten -> Zeitraum wird nicht gefiltert
+    const all = [...assets.entries()];
+    const page = Number(q.page || 1);
+    const items = all.slice((page - 1) * size, page * size).map(([id, a]) => ({
+      id, originalFileName: a.filename, isTrashed: false, exifInfo: q.withExif ? { fileSizeInByte: a.size } : undefined,
+    }));
+    return send(res, 200, { assets: { total: items.length, count: items.length, items, facets: [], nextPage: page * size < all.length ? String(page + 1) : null } });
   }
 
   if (p === '/api/assets' && req.method === 'POST') {

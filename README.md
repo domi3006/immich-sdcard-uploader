@@ -49,7 +49,11 @@ Technik: **React-Oberfläche** (Vite) und **Python-Backend** (Starlette/uvicorn,
   Stack-Funktion von Immich verbunden. Das JPG ist das Titelbild, das ARW liegt im Stapel dahinter
   (in der Zeitleiste ein Bild). Wurde nur ein ARW aufgenommen (Kamera auf „RAW“), wird es ganz normal
   als einzelnes Bild hochgeladen, mit Aufnahmedatum und Vorschaubild aus der RAW-Datei.
-- **Duplikaterkennung vor dem Upload** (SHA-1 im Browser + Immich `bulk-upload-check`)
+- **Duplikaterkennung vor dem Upload** ohne die Karte komplett zu lesen: Das Backend sucht in Immich
+  (Metadaten-Suche, Zeitraum der Aufnahmen ±1 Tag) nach Dateien mit gleichem **Namen und gleicher Größe**.
+  Was dort nicht gefunden wird, gilt als neu; hat Immich es doch schon (z. B. umbenannt), meldet der Upload
+  es als Duplikat. Nur wenn die Suche nicht möglich ist (API-Key ohne `asset.read`), wird wie früher die
+  SHA-1-Prüfsumme im Browser berechnet und per `bulk-upload-check` abgeglichen.
 - Upload mit Fortschritt, 2 parallelen Uploads und automatischen Wiederholungen;
   große Videos werden ohne Zwischenspeicherung an Immich durchgestreamt
 - **Alben** – Standard: **ein Album pro Aufnahmetag**, automatisch benannt **`<Präfix>-JJJJ.MM.TT`**.
