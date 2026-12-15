@@ -1,0 +1,32 @@
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant B as Browser (React app)
+    participant S as sd-uploader
+    participant I as Immich
+
+    U->>B: choose SD card / folder
+    B->>B: folder scan (files.js, 8 parallel)
+    B->>B: read capture dates (scan.js + exif.js, 8 parallel)
+    B->>B: group RAW+JPG into shots, group by day
+    B->>S: POST /app/known (names, sizes, day ranges)
+    S->>I: POST /search/metadata (per range, paged)
+    I-->>S: assets with file name and size
+    S-->>B: already known files
+    alt quick check not possible
+        B->>B: SHA-1 in web worker
+        B->>S: POST /app/check
+        S->>I: POST /assets/bulk-upload-check
+    end
+    B-->>U: preview by day, known files marked
+    U->>B: select days/pictures, album names, "Upload"
+    loop every selected file (2 in parallel, up to 3 attempts)
+        B->>S: POST /app/upload (stream)
+        S->>I: POST /assets (stream)
+        I-->>S: created / duplicate
+    end
+    B->>S: POST /app/stack (RAW+JPG pairs)
+    S->>I: POST /stacks
+    B->>S: POST /app/album (one per day, JPG only)
+    S->>I: GET/POST /albums, PUT /albums/{id}/assets
+    B-->>U: done

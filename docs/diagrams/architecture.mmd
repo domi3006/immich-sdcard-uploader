@@ -1,0 +1,18 @@
+flowchart LR
+    card[("SD card<br>(DCIM, PRIVATE/M4ROOT)")]
+    subgraph phone["Android phone"]
+        chrome["Chrome<br>React app"]
+    end
+    subgraph server["Docker host"]
+        sdu["sd-uploader<br>(Starlette backend)"]
+        vol[("volume sdu-data<br>users.json, secret key")]
+    end
+    immich["Immich server<br>(per user)"]
+    authentik["authentik<br>(OIDC)"]
+
+    card -- "OTG card reader<br>read only" --> chrome
+    chrome -- "HTTPS /app/*" --> sdu
+    chrome -. "sign-in redirect" .-> authentik
+    sdu -- "discovery, token, userinfo" --> authentik
+    sdu -- "REST API with the user's API key" --> immich
+    sdu --- vol

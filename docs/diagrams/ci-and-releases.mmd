@@ -1,0 +1,18 @@
+flowchart LR
+    pr["pull request"] --> tests
+    push["push to main"] --> tests
+    tag["tag vX.Y.Z<br>(release)"] --> tests
+    weekly["weekly rebuild"] --> tests
+    subgraph tests["docker.yml: tests"]
+        unit["Unit-Tests"]
+        e2e["E2E mock Immich, real Immich,<br>real authentik, Traefik"]
+    end
+    tests --> build["Docker-Image<br>amd64 + arm64"]
+    build -- "main, weekly" --> latest["ghcr: latest, sha-…"]
+    build -- "tag" --> ver["ghcr: X.Y.Z, X.Y, X"]
+    build -- "pull request" --> none["build only"]
+
+    sec["security.yml<br>daily, PR, main"] --> scan["pip-audit, npm audit,<br>Trivy image scan"]
+    mon["patch-release.yml<br>Mondays"] --> fp{"packages of the newest<br>release changed?"}
+    fp -- "no" --> stop["nothing to do"]
+    fp -- "yes" --> ptests["Trivy + E2E tests of the release"] --> patch["ghcr: X.Y.Z+1, X.Y, X<br>tag + GitHub release"]

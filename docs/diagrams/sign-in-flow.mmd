@@ -1,0 +1,20 @@
+sequenceDiagram
+    autonumber
+    participant B as Browser
+    participant S as sd-uploader
+    participant A as authentik
+
+    B->>S: GET /app/me
+    S-->>B: 401, login: auth/login
+    B->>S: GET /auth/login
+    S-->>B: redirect with PKCE, state, nonce
+    B->>A: authorize, user signs in
+    A-->>B: redirect to /auth/callback?code=…
+    B->>S: GET /auth/callback
+    S->>A: exchange code for tokens (token endpoint)
+    S->>S: check ID token (state, iss, aud, exp, nonce)
+    S->>A: fetch userinfo (name, e-mail, groups)
+    S->>S: check allowed groups
+    S-->>B: session cookie (HMAC, HttpOnly), redirect to /
+    B->>S: GET /app/me, GET /app/config
+    S-->>B: user, Immich version, album prefix
