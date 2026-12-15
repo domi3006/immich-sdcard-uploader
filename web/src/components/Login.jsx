@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dominik Laton
+// SPDX-License-Identifier: MIT
 export default function Login({ provider }) {
   return (
     <section className="card" id="view-login">

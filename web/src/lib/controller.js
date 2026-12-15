@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dominik Laton
+// SPDX-License-Identifier: MIT
 /**
  * Flow control without React: read the card, match with Immich, upload, fill albums.
  * The user interface reads the state through the stores in store.js.

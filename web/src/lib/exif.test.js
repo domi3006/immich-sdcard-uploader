@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dominik Laton
+// SPDX-License-Identifier: MIT
 // node --test: EXIF reader (reads as little as possible from the card)
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dominik Laton
+// SPDX-License-Identifier: MIT
 /*
  * Incremental SHA-1 in plain JavaScript.
  * Needed because crypto.subtle only exists in "secure contexts" (HTTPS)

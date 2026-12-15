@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dominik Laton
+// SPDX-License-Identifier: MIT
 import { progress, useStore } from '../lib/store.js';
 
 /** Subscribes only to the (throttled) progress – the overview does not re-render. */

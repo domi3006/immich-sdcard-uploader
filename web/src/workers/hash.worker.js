@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dominik Laton
+// SPDX-License-Identifier: MIT
 /* Web worker: computes the SHA-1 of files without blocking the user interface. */
 import { Sha1 } from '../lib/sha1.js';
 

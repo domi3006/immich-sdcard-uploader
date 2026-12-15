@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dominik Laton
+// SPDX-License-Identifier: MIT
 import { useState } from 'react';
 import { api, postJson } from '../lib/api.js';
 

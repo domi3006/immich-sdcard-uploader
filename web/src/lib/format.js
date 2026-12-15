@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dominik Laton
+// SPDX-License-Identifier: MIT
 /** Formatting and date helpers (pure, without DOM). */
 
 const UNITS = ['KB', 'MB', 'GB', 'TB'];
