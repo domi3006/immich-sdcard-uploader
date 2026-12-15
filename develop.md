@@ -112,6 +112,7 @@ cd test && ./run-tests.sh && ./run-immich-test.sh && ./run-authentik-test.sh   #
 
 Die Skripte bauen das Image einmal über `test/build-image.sh` (`SKIP_BUILD=1` nutzt ein
 vorhandenes). Hinter einem TLS-Proxy: `CA_BUNDLE=/pfad/ca.crt ./build-image.sh`.
+`SCREENSHOT=1 ./run-immich-test.sh` erneuert das Vorschau-Bild `docs/screen-preview.png` der README.
 
 ## Beiträge: nur über Pull Requests
 

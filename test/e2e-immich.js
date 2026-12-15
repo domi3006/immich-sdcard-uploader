@@ -116,7 +116,8 @@ const dayBox = (page, day) => page.locator(`.day[data-day="${day}"]`);
   check(tiles === 2, `Tag 1 zeigt 2 Kacheln (Paar + Einzelbild): ${tiles}`);
   check(await dayBox(page, '2025-07-14').locator('.tile img.rot6').count() === 1, 'Hochformat-Vorschau wird gedreht (EXIF-Ausrichtung)');
   await page.selectOption('#album-mode', 'perday');
-  await page.screenshot({ path: path.join(__dirname, '..', 'docs', 'screen-preview.png'), fullPage: true });
+  // Bild für die README nur auf Wunsch erneuern (sonst bleibt das Arbeitsverzeichnis nach Testläufen sauber)
+  if (process.env.SCREENSHOT === '1') await page.screenshot({ path: path.join(__dirname, '..', 'docs', 'screen-preview.png'), fullPage: true });
   await page.selectOption('#album-mode', 'single');
 
   await page.click('#btn-upload');
