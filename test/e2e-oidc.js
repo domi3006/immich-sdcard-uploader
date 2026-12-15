@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dominik Laton
+// SPDX-License-Identifier: MIT
 'use strict';
 /*
  * E2E test multi-user/OIDC: Android Chrome emulation, sign-in through an identity provider

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dominik Laton
+// SPDX-License-Identifier: MIT
 'use strict';
 /*
  * Integration test against a REAL Immich: preview by capture day, partial import, date without EXIF,

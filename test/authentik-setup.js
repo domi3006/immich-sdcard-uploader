@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dominik Laton
+// SPDX-License-Identifier: MIT
 'use strict';
 /*
  * Sets up a fresh authentik through its API: OAuth2 provider + application "sd-uploader",

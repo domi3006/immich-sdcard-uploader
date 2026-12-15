@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Dominik Laton
+# SPDX-License-Identifier: MIT
 # Test environment: mock Immich + uploader (built from the real Dockerfile)
 name: sd-uploader-test
 services:

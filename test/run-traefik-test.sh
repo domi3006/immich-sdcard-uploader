@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Dominik Laton
+# SPDX-License-Identifier: MIT
 # Checks the Traefik examples from deploy/traefik/ with a real Traefik v3:
 #  - variant Docker labels    -> http://labels.localhost:8080/
 #  - variant dynamic file     -> http://file.localhost:8080/

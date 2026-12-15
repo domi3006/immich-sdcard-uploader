@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Dominik Laton
+# SPDX-License-Identifier: MIT
 # Builds the uploader container and tests it against mock Immich v2 and v3 (+ password protection).
 set -euo pipefail
 cd "$(dirname "$0")"

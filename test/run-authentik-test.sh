@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Dominik Laton
+# SPDX-License-Identifier: MIT
 # Integration test against a REAL authentik (starts postgres, redis, authentik, mocks, uploader).
 set -euo pipefail
 cd "$(dirname "$0")"
