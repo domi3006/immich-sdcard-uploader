@@ -1,8 +1,8 @@
 name: Sicherheits-Patch-Release
 
-# Baut das NEUESTE Release (z. B. v0.1.0) wöchentlich mit den aktuellen Sicherheitsupdates neu.
+# Baut das NEUESTE Release (z. B. v1.0.0) wöchentlich mit den aktuellen Sicherheitsupdates neu.
 # Hat sich am Paketstand etwas geändert, wird es nach allen Tests als nächste Patch-Version
-# veröffentlicht (v0.1.1: Images 0.1.1 und 0.1, Git-Tag und GitHub-Release). Der Code bleibt der
+# veröffentlicht (v1.0.1: Images 1.0.1, 1.0 und 1, Git-Tag und GitHub-Release). Der Code bleibt der
 # des Releases – neue Funktionen von main kommen nur über ein normales Release.
 #
 # Im Pull Request (Änderung an diesem Workflow) und mit dry_run läuft alles außer dem Veröffentlichen.
@@ -185,7 +185,14 @@ jobs:
         id: tags
         run: |
           v="${{ needs.prepare.outputs.next }}"; v="${v#v}"
-          echo "list=${REGISTRY}/${IMAGE_NAME}:${v},${REGISTRY}/${IMAGE_NAME}:${v%.*}" >> "$GITHUB_OUTPUT"
+          list="${REGISTRY}/${IMAGE_NAME}:${v},${REGISTRY}/${IMAGE_NAME}:${v%.*}"
+          # :1 nur, wenn dieses Release das neueste der Hauptversion ist (bei 0.x gibt es kein :0)
+          major="${v%%.*}"
+          newest=$(git tag -l "v${major}.*" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          if [ "$major" != 0 ] && [ "$newest" = "${{ needs.prepare.outputs.tag }}" ]; then
+            list="${list},${REGISTRY}/${IMAGE_NAME}:${major}"
+          fi
+          echo "list=$list" >> "$GITHUB_OUTPUT"
           echo "date=$(date +%F)" >> "$GITHUB_OUTPUT"
       - name: Bauen und veröffentlichen (amd64 + arm64)
         uses: docker/build-push-action@v6

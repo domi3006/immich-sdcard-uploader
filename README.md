@@ -212,8 +212,9 @@ Welche Version läuft, legt die Image-Zeile in `docker-compose.yml` fest:
 | Eintrag | Bedeutung |
 |---|---|
 | `ghcr.io/domi3006/immich-sdcard-uploader:latest` | immer der neueste Stand |
-| `…:0.1` | **empfohlen**: neueste Version der Reihe 0.1 – Fehlerkorrekturen und Sicherheitsupdates, keine neuen Funktionen |
-| `…:0.1.0` | genau diese Version, ändert sich nie |
+| `…:1` | **empfohlen**: neueste Version 1.x – neue Funktionen, Fehlerkorrekturen und Sicherheitsupdates, ohne dass du an der Einrichtung etwas ändern musst |
+| `…:1.0` | nur Fehlerkorrekturen und Sicherheitsupdates der Reihe 1.0, keine neuen Funktionen |
+| `…:1.0.0` | genau diese Version, ändert sich nie |
 
 Was sich geändert hat, steht unter [Releases](https://github.com/domi3006/immich-sdcard-uploader/releases).
 Das Image läuft auf normalen Servern (amd64) und auf dem Raspberry Pi (arm64).
@@ -233,8 +234,8 @@ ihren API-Schlüssel neu eingeben. Bei Updates bleiben die Daten erhalten.
 - **Täglicher Sicherheits-Scan** auf bekannte Schwachstellen (CVEs) in allen Abhängigkeiten und im
   Docker-Image – das Ergebnis zeigt das Abzeichen „Sicherheits-Scan“ oben.
 - **Wöchentliche Sicherheits-Patches**: Gibt es neue Sicherheitsupdates, wird die aktuelle Version
-  automatisch neu gebaut, getestet und als nächste Patch-Version veröffentlicht (z. B. `0.1.0` →
-  `0.1.1`). Mit `:0.1` im Image-Eintrag kommen sie per `docker compose pull` an. Auch `latest`
+  automatisch neu gebaut, getestet und als nächste Patch-Version veröffentlicht (z. B. `1.0.0` →
+  `1.0.1`). Mit `:1` oder `:1.0` im Image-Eintrag kommen sie per `docker compose pull` an. Auch `latest`
   wird wöchentlich neu gebaut.
 
 Details: [CONTRIBUTING.md → Sicherheit](CONTRIBUTING.md#sicherheit).
