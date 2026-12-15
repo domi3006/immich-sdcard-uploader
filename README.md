@@ -1,142 +1,149 @@
-# SD-Karte → Immich
+# SD card → Immich
 
-[![Tests und Docker-Image](https://github.com/domi3006/immich-sdcard-uploader/actions/workflows/docker.yml/badge.svg)](https://github.com/domi3006/immich-sdcard-uploader/actions/workflows/docker.yml)
-[![Sicherheits-Scan](https://github.com/domi3006/immich-sdcard-uploader/actions/workflows/security.yml/badge.svg)](https://github.com/domi3006/immich-sdcard-uploader/actions/workflows/security.yml)
+[![Tests and Docker image](https://github.com/domi3006/immich-sdcard-uploader/actions/workflows/docker.yml/badge.svg)](https://github.com/domi3006/immich-sdcard-uploader/actions/workflows/docker.yml)
+[![Security scan](https://github.com/domi3006/immich-sdcard-uploader/actions/workflows/security.yml/badge.svg)](https://github.com/domi3006/immich-sdcard-uploader/actions/workflows/security.yml)
 
-Fotos und Videos von der Kamera-SD-Karte direkt **mit dem Android-Handy** in **Immich** hochladen –
-ohne App, ohne Computer. Du steckst die Karte mit einem kleinen Kartenleser ans Handy, öffnest
-eine Webseite in Chrome, wählst aus und tippst auf „Hochladen“. Entwickelt für die **Sony α6000**,
-funktioniert aber auch mit anderen Kameras.
+Upload photos and videos from your camera's SD card straight to **Immich** **with your Android
+phone** – no app, no computer. Plug the card into the phone with a small card reader, open a web
+page in Chrome, pick what you want and tap "Upload". Built for the **Sony α6000**, but works with
+other cameras as well.
 
-> 🤝 **Gemeinsam entwickelt** von Dominik Laton ([@domi3006](https://github.com/domi3006)) und
-> **Claude** (KI-Assistent von Anthropic) in Claude Code: Dominik hat die Anforderungen und Ideen
-> eingebracht und die Richtung vorgegeben, Claude hat den Code geschrieben und getestet.
+> 🤝 **Developed together** by Dominik Laton ([@domi3006](https://github.com/domi3006)) and
+> **Claude** (AI assistant by Anthropic) in Claude Code: Dominik contributed the requirements and
+> ideas and set the direction, Claude wrote and tested the code.
 
 <table>
   <tr>
     <td align="center" width="33%">
-      <h3>📱 Fotos hochladen</h3>
-      Für alle, die mit dem Handy Fotos von der SD-Karte in Immich laden.<br><br>
-      <a href="#nutzung"><b>→ Nutzung am Handy</b></a>
+      <h3>📱 Upload photos</h3>
+      For everyone who uploads photos from an SD card to Immich with their phone.<br><br>
+      <a href="#usage"><b>→ Using it on the phone</b></a>
     </td>
     <td align="center" width="33%">
-      <h3>🖥️ Server einrichten</h3>
-      Für die Person, die Immich betreibt und den Uploader installiert.<br><br>
-      <a href="#einrichtung"><b>→ Einrichtung auf dem Server</b></a>
+      <h3>🖥️ Set up the server</h3>
+      For the person who runs Immich and installs the uploader.<br><br>
+      <a href="#setup"><b>→ Server setup</b></a>
     </td>
     <td align="center" width="33%">
-      <h3>🛠️ Mitentwickeln</h3>
-      Aufbau der App, Tests und Mitarbeit am Code.<br><br>
+      <h3>🛠️ Contribute</h3>
+      How the app is built, tests and working on the code.<br><br>
       <a href="CONTRIBUTING.md"><b>→ CONTRIBUTING.md</b></a>
     </td>
   </tr>
 </table>
 
+> ℹ️ The app's user interface is currently in German. Button labels below are quoted as they
+> appear in the app, with a translation in parentheses.
+
 ---
 
-<a id="nutzung"></a>
+<a id="usage"></a>
 
-# 📱 Teil 1 – Nutzung am Handy
+# 📱 Part 1 – Using it on the phone
 
-## Was die App kann
+## What the app does
 
-- Zeigt alle Fotos und Videos der Karte, **sortiert nach Aufnahmetag**, mit kleinen Vorschaubildern.
-- Erkennt, was **schon in Immich ist**, und lädt nur Neues hoch.
-- Du entscheidest, **welche Tage oder Bilder** hochgeladen werden.
-- Legt automatisch **ein Album pro Tag** an – den Namen kannst du ändern.
-- Fotos, die die Kamera doppelt speichert (**RAW + JPG**), erscheinen in Immich als **ein Bild**.
+- Shows all photos and videos on the card, **grouped by capture day**, with small thumbnails.
+- Detects what is **already in Immich** and uploads only new files.
+- You decide **which days or pictures** are uploaded.
+- Automatically creates **one album per day** – you can change the name.
+- Photos the camera stores twice (**RAW + JPG**) show up in Immich as **one picture**.
 
-## Was du brauchst
+## What you need
 
-- Ein Android-Handy mit **Chrome**
-- Einen **Kartenleser** für den USB-Anschluss des Handys (USB-C bzw. Micro-USB, „OTG“)
-- Ein **Immich-Konto**
-- Die **Adresse der App** (z. B. `https://sd.example.com`) und ggf. Zugangsdaten – bekommst du von
-  der Person, die euren Immich-Server betreibt
+- An Android phone with **Chrome**
+- A **card reader** for the phone's USB port (USB-C or micro-USB, "OTG")
+- An **Immich account**
+- The **address of the app** (e.g. `https://sd.example.com`) and, if needed, login details – you
+  get them from the person who runs your Immich server
 
-## Einmalig einrichten
+<a id="one-time-setup"></a>
 
-1. Die Adresse der App in Chrome öffnen und **anmelden**.
-2. Beim ersten Mal öffnen sich die **Einstellungen**. Dort brauchst du:
-   - die **Adresse deines Immich-Servers**, z. B. `https://immich.example.com`
-   - einen **API-Schlüssel** aus Immich – so bekommst du ihn:
-     1. Immich im Browser öffnen → oben rechts auf dein Profilbild → **Kontoeinstellungen**
-     2. **API-Schlüssel** → **Neuer API-Schlüssel**, Name z. B. „SD-Karte“
-     3. Bei den Rechten **„Alle“** wählen (oder mindestens: `asset.upload`, `asset.read`,
+## One-time setup
+
+1. Open the app's address in Chrome and **sign in**.
+2. The first time, the **settings** open. You need:
+   - the **address of your Immich server**, e.g. `https://immich.example.com`
+   - an **API key** from Immich – this is how you get it:
+     1. Open Immich in the browser → your profile picture at the top right → **Account Settings**
+     2. **API Keys** → **New API Key**, name e.g. "SD card"
+     3. Choose **"All"** permissions (or at least: `asset.upload`, `asset.read`,
         `asset.update`, `user.read`, `album.read`, `album.create`, `albumAsset.create`, `stack.create`)
-     4. Den angezeigten Schlüssel kopieren und in der App einfügen
-   - optional einen **Album-Präfix**: der Anfang der automatischen Albumnamen
-     (leer lassen = Name der Kamera, z. B. `a6000`)
-3. **„Verbindung testen & speichern“** tippen. Fertig.
+     4. Copy the key shown and paste it into the app
+   - optionally an **album prefix**: the beginning of the automatic album names
+     (leave empty = camera name, e.g. `a6000`)
+3. Tap **"Verbindung testen & speichern"** (test connection & save). Done.
 
-Die Einstellungen erreichst du später jederzeit über ⚙️.
+You can open the settings again at any time via ⚙️.
 
-**Tipp:** Im Chrome-Menü **„Zum Startbildschirm hinzufügen“** – dann startet die App wie jede andere App.
+**Tip:** In the Chrome menu choose **"Add to Home screen"** – the app then starts like any other app.
 
-## Fotos hochladen
+## Uploading photos
 
-1. **Karte einstecken**: SD-Karte in den Kartenleser, Kartenleser ans Handy.
-2. **„SD-Karte / Ordner wählen“** tippen, im Dialog den USB-Speicher auswählen und den Zugriff erlauben.
-   Falls dieser Knopf fehlt: **„Einzelne Dateien wählen“** → USB-Speicher → `DCIM` → `100MSDCF` → ⋮ → „Alle auswählen“.
-3. **Auswählen**: Die App zeigt die Bilder nach Tagen. Was schon in Immich ist, wird markiert.
-   Ganze Tage über das Häkchen, einzelne Bilder durch Antippen an- oder abwählen.
-   Schnellwahl: **Alle**, **Keine**, **Nur neue**.
-4. **Alben prüfen**: Jeder Tag bekommt ein eigenes Album (z. B. `a6000-2025.07.14`). Den Namen direkt
-   am Tag ändern (z. B. „Hochzeit Anna“) oder das Feld leeren, wenn der Tag kein Album bekommen soll.
-   ↺ stellt den ursprünglichen Namen wieder her. Alternativ: ein Album für alles oder gar keins.
-5. **„Hochladen“** tippen. Bildschirm anlassen und Chrome im Vordergrund lassen, bis „Fertig“ erscheint.
+1. **Insert the card**: SD card into the card reader, card reader into the phone.
+2. Tap **"SD-Karte / Ordner wählen"** (choose SD card / folder), select the USB storage in the
+   dialog and allow access. If this button is missing: **"Einzelne Dateien wählen"** (choose
+   individual files) → USB storage → `DCIM` → `100MSDCF` → ⋮ → "Select all".
+3. **Select**: The app shows the pictures by day. What is already in Immich is marked.
+   Select or deselect whole days with the checkbox, single pictures by tapping them.
+   Quick selection: **Alle** (all), **Keine** (none), **Nur neue** (only new).
+4. **Check the albums**: Every day gets its own album (e.g. `a6000-2025.07.14`). Change the name
+   right at the day (e.g. "Anna's wedding") or clear the field if the day should not get an album.
+   ↺ restores the original name. Alternatively: one album for everything or none at all.
+5. Tap **"Hochladen"** (upload). Keep the screen on and Chrome in the foreground until
+   "Fertig" (done) appears.
 
-![Vorschau nach Aufnahmetagen](docs/screen-preview.png)
+![Preview grouped by capture day](docs/screen-preview.png)
 
-## Gut zu wissen
+## Good to know
 
-- **Abbrechen ist kein Problem**: Beim nächsten Mal erkennt die App, was schon oben ist, und lädt nur den Rest.
-- **Fehlgeschlagene Dateien** lassen sich mit „Fehlgeschlagene erneut versuchen“ nachladen.
-- **RAW + JPG**: In Immich siehst du das JPG; das RAW liegt dahinter im selben Stapel. Ins Album kommt nur das JPG.
-- **Ohne Aufnahmedatum** (z. B. bearbeitete Bilder) wird das Datum der Datei verwendet.
-- **Videos** werden mit hochgeladen, die kleinen Vorschaubilder der Kamera nicht.
-- Die Karte wird **nur gelesen** – es wird nichts darauf gelöscht oder verändert.
+- **Cancelling is no problem**: Next time the app detects what is already uploaded and only uploads the rest.
+- **Failed files** can be uploaded again with "Fehlgeschlagene erneut versuchen" (retry failed).
+- **RAW + JPG**: In Immich you see the JPG; the RAW sits behind it in the same stack. Only the JPG goes into the album.
+- **Without a capture date** (e.g. edited pictures) the file date is used.
+- **Videos** are uploaded too, the camera's small preview files are not.
+- The card is **only read** – nothing on it is deleted or changed.
 
 ---
 
-<a id="einrichtung"></a>
+<a id="setup"></a>
 
-# 🖥️ Teil 2 – Einrichtung auf dem Server
+# 🖥️ Part 2 – Server setup
 
-Der Uploader läuft als **Docker-Container** neben Immich. Jeder Benutzer trägt in der App seinen
-eigenen Immich-Server und API-Schlüssel ein; die Schlüssel werden verschlüsselt auf dem Server
-gespeichert und nie an den Browser zurückgegeben.
+The uploader runs as a **Docker container** next to Immich. Every user enters their own Immich
+server and API key in the app; the keys are stored encrypted on the server and never sent back to
+the browser.
 
 ```
-[SD-Karte] → Kartenleser → Android-Chrome ──HTTPS──► sd-uploader (Docker) ──► Immich
-                                  │                          ▲
-                                  └──── Anmeldung ──► authentik
+[SD card] → card reader → Android Chrome ──HTTPS──► sd-uploader (Docker) ──► Immich
+                                 │                          ▲
+                                 └────── sign-in ──► authentik
 ```
 
-Zwei Betriebsarten:
+Two modes:
 
-| | Mehrbenutzer (empfohlen) | Einzelbenutzer |
+| | Multi-user (recommended) | Single user |
 |---|---|---|
-| Anmeldung | über **authentik** | keine oder ein gemeinsames Passwort |
-| Immich-Konto | jeder sein eigenes | ein festes für alle |
-| HTTPS | nötig | empfohlen (ohne HTTPS nur „Einzelne Dateien wählen“) |
+| Sign-in | via **authentik** | none or a shared password |
+| Immich account | everyone their own | one fixed account for all |
+| HTTPS | required | recommended (without HTTPS only "choose individual files") |
 
-## Mehrbenutzer mit authentik
+## Multi-user with authentik
 
-### 1. Anwendung in authentik anlegen
+### 1. Create an application in authentik
 
-1. **Anwendungen → Anwendungen → „Mit Provider erstellen“**:
-   - Provider-Typ: **OAuth2/OpenID Connect**
-   - Name: `SD Uploader`, Slug: `sd-uploader`
-   - Autorisierungs-Flow: `default-provider-authorization-implicit-consent`
-   - Client-Typ: **Vertraulich (Confidential)**
-   - **Redirect-URI** (strict): `https://sd.example.com/auth/callback`
-2. **Client-ID**, **Client-Secret** und den **Issuer** notieren (beim Provider unter „OpenID
-   Configuration Issuer“, z. B. `https://auth.example.com/application/o/sd-uploader/`).
-3. Optional nur bestimmte Gruppen zulassen: Gruppen-Bindung an die Anwendung in authentik oder
-   `OIDC_ALLOWED_GROUPS` in der `.env`.
+1. **Applications → Applications → "Create with Provider"**:
+   - Provider type: **OAuth2/OpenID Connect**
+   - Name: `SD Uploader`, slug: `sd-uploader`
+   - Authorization flow: `default-provider-authorization-implicit-consent`
+   - Client type: **Confidential**
+   - **Redirect URI** (strict): `https://sd.example.com/auth/callback`
+2. Note the **client ID**, **client secret** and the **issuer** (at the provider under "OpenID
+   Configuration Issuer", e.g. `https://auth.example.com/application/o/sd-uploader/`).
+3. Optionally allow only certain groups: a group binding on the application in authentik, or
+   `OIDC_ALLOWED_GROUPS` in the `.env`.
 
-### 2. Uploader starten
+### 2. Start the uploader
 
 ```bash
 cp .env.example .env
@@ -144,19 +151,19 @@ nano .env        # PUBLIC_URL, OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET
 docker compose up -d
 ```
 
-### 3. Über HTTPS erreichbar machen
+### 3. Make it reachable via HTTPS
 
-Die App muss über **genau die `PUBLIC_URL`** erreichbar sein – über deinen Reverse-Proxy mit HTTPS:
+The app must be reachable at **exactly the `PUBLIC_URL`** – through your reverse proxy with HTTPS:
 `https://sd.example.com` → `http://<docker-host>:3000`.
 
-Wichtig für große Videos: **Upload-Größe und Zeitlimit nicht begrenzen.**
+Important for large videos: **do not limit upload size or timeouts.**
 
-- **Nginx / Nginx Proxy Manager:** `client_max_body_size 0;` und `proxy_request_buffering off;`
-- **Traefik:** Fertige Beispiele (Docker-Labels oder Datei für die dynamische Konfiguration) liegen in
-  [`deploy/traefik/`](deploy/traefik/). Hostname, Entrypoint, Zertifikats-Resolver und Netzwerk anpassen.
+- **Nginx / Nginx Proxy Manager:** `client_max_body_size 0;` and `proxy_request_buffering off;`
+- **Traefik:** Ready-made examples (Docker labels or a file for the dynamic configuration) are in
+  [`deploy/traefik/`](deploy/traefik/). Adjust host name, entrypoint, certificate resolver and network.
 
-> ⚠️ **Traefik v3 bricht Anfragen nach 60 Sekunden ab** – Video-Uploads dauern oft länger.
-> In der **statischen** Konfiguration für den Entrypoint setzen:
+> ⚠️ **Traefik v3 aborts requests after 60 seconds** – video uploads often take longer.
+> Set this in the **static** configuration for the entrypoint:
 >
 > ```yaml
 > entryPoints:
@@ -166,88 +173,88 @@ Wichtig für große Videos: **Upload-Größe und Zeitlimit nicht begrenzen.**
 >         readTimeout: 0
 > ```
 >
-> Siehe [`deploy/traefik/traefik.example.yml`](deploy/traefik/traefik.example.yml). Keine
-> `buffering`-Middleware für den Uploader verwenden.
+> See [`deploy/traefik/traefik.example.yml`](deploy/traefik/traefik.example.yml). Do not use a
+> `buffering` middleware for the uploader.
 
-Der Container muss authentik unter der Issuer-URL erreichen. Bei einer eigenen Zertifizierungsstelle:
-Zertifikat einhängen und `SSL_CERT_FILE=/certs/ca.pem` setzen (gilt auch für Immich).
+The container must be able to reach authentik at the issuer URL. With your own certificate
+authority: mount the certificate and set `SSL_CERT_FILE=/certs/ca.pem` (applies to Immich as well).
 
-Danach den Benutzern die Adresse geben – den Rest richten sie selbst ein ([Teil 1](#einmalig-einrichten)).
+Then give the users the address – they set up the rest themselves ([Part 1](#one-time-setup)).
 
-## Einzelbenutzer ohne Anmeldung
+## Single user without sign-in
 
-In der `.env` `OIDC_ISSUER` leer lassen und stattdessen `IMMICH_URL` und `IMMICH_API_KEY` setzen,
-optional `APP_PASSWORD` (siehe „Variante B“ in [`.env.example`](.env.example)).
+In the `.env`, leave `OIDC_ISSUER` empty and set `IMMICH_URL` and `IMMICH_API_KEY` instead,
+optionally `APP_PASSWORD` (see "Option B" in [`.env.example`](.env.example)).
 
-## Konfiguration (`.env`)
+## Configuration (`.env`)
 
-| Variable | Betriebsart | Beschreibung |
+| Variable | Mode | Description |
 |---|---|---|
-| `PUBLIC_URL` | Mehrbenutzer, Pflicht | Adresse der App, z. B. `https://sd.example.com` |
-| `OIDC_ISSUER` | Mehrbenutzer, Pflicht | Issuer-URL des authentik-Providers |
-| `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` | Mehrbenutzer, Pflicht | Aus dem authentik-Provider |
-| `OIDC_PROVIDER_NAME` | Mehrbenutzer | Text auf dem Anmelde-Knopf (Standard `authentik`) |
-| `OIDC_ALLOWED_GROUPS` | Mehrbenutzer | Nur Mitglieder dieser Gruppen (kommagetrennt) |
-| `OIDC_SCOPES` | Mehrbenutzer | Standard `openid profile email` |
-| `ALLOWED_IMMICH_HOSTS` | Mehrbenutzer | Nur diese Immich-Server dürfen eingetragen werden |
-| `ALLOW_INSECURE_TLS_SETTING` | Mehrbenutzer | Benutzer dürfen selbstsignierte Immich-Zertifikate akzeptieren |
-| `SESSION_DAYS` | Mehrbenutzer | Wie lange eine Anmeldung gilt (Standard 30 Tage) |
-| `SECRET_KEY` | Mehrbenutzer | ≥ 32 Zeichen; leer = wird automatisch erzeugt und gespeichert |
-| `IMMICH_URL` | beide | Einzelbenutzer: Immich-Server; Mehrbenutzer: Vorschlag in den Einstellungen |
-| `IMMICH_API_KEY` | Einzelbenutzer, Pflicht | API-Schlüssel |
-| `APP_PASSWORD` | Einzelbenutzer | Passwort für den Zugang |
-| `ALBUM_PREFIX` | Einzelbenutzer | Anfang der automatischen Albumnamen (leer = Kameramodell) |
-| `IMMICH_INSECURE_TLS` | Einzelbenutzer | Selbstsigniertes Immich-Zertifikat akzeptieren |
-| `HOST_PORT` | beide | Port auf dem Server (Standard 3000) |
-| `TLS_CERT_FILE` / `TLS_KEY_FILE` | beide | HTTPS direkt im Container statt über einen Reverse-Proxy |
+| `PUBLIC_URL` | multi-user, required | Address of the app, e.g. `https://sd.example.com` |
+| `OIDC_ISSUER` | multi-user, required | Issuer URL of the authentik provider |
+| `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` | multi-user, required | From the authentik provider |
+| `OIDC_PROVIDER_NAME` | multi-user | Text on the sign-in button (default `authentik`) |
+| `OIDC_ALLOWED_GROUPS` | multi-user | Only members of these groups (comma-separated) |
+| `OIDC_SCOPES` | multi-user | Default `openid profile email` |
+| `ALLOWED_IMMICH_HOSTS` | multi-user | Only these Immich servers may be entered |
+| `ALLOW_INSECURE_TLS_SETTING` | multi-user | Users may accept self-signed Immich certificates |
+| `SESSION_DAYS` | multi-user | How long a sign-in stays valid (default 30 days) |
+| `SECRET_KEY` | multi-user | ≥ 32 characters; empty = generated automatically and stored |
+| `IMMICH_URL` | both | Single user: Immich server; multi-user: suggestion in the settings |
+| `IMMICH_API_KEY` | single user, required | API key |
+| `APP_PASSWORD` | single user | Password for access |
+| `ALBUM_PREFIX` | single user | Beginning of the automatic album names (empty = camera model) |
+| `IMMICH_INSECURE_TLS` | single user | Accept a self-signed Immich certificate |
+| `HOST_PORT` | both | Port on the server (default 3000) |
+| `TLS_CERT_FILE` / `TLS_KEY_FILE` | both | HTTPS directly in the container instead of a reverse proxy |
 
-## Updates und Versionen
+## Updates and versions
 
 ```bash
 docker compose pull && docker compose up -d
 ```
 
-Welche Version läuft, legt die Image-Zeile in `docker-compose.yml` fest:
+The image line in `docker-compose.yml` decides which version runs:
 
-| Eintrag | Bedeutung |
+| Entry | Meaning |
 |---|---|
-| `ghcr.io/domi3006/immich-sdcard-uploader:latest` | immer der neueste Stand |
-| `…:1` | **empfohlen**: neueste Version 1.x – neue Funktionen, Fehlerkorrekturen und Sicherheitsupdates, ohne dass du an der Einrichtung etwas ändern musst |
-| `…:1.0` | nur Fehlerkorrekturen und Sicherheitsupdates der Reihe 1.0, keine neuen Funktionen |
-| `…:1.0.0` | genau diese Version, ändert sich nie |
+| `ghcr.io/domi3006/immich-sdcard-uploader:latest` | always the newest state |
+| `…:1` | **recommended**: newest version 1.x – new features, bug fixes and security updates without having to change your setup |
+| `…:1.0` | only bug fixes and security updates of the 1.0 series, no new features |
+| `…:1.0.0` | exactly this version, never changes |
 
-Was sich geändert hat, steht unter [Releases](https://github.com/domi3006/immich-sdcard-uploader/releases).
-Das Image läuft auf normalen Servern (amd64) und auf dem Raspberry Pi (arm64).
+What changed is listed under [Releases](https://github.com/domi3006/immich-sdcard-uploader/releases).
+The image runs on regular servers (amd64) and on the Raspberry Pi (arm64).
 
-## Datensicherung
+## Backup
 
-Die Einstellungen der Benutzer und der Schlüssel zum Verschlüsseln liegen im Docker-Volume `sdu-data`
-– bitte mitsichern. Geht der Schlüssel verloren oder ändert sich `SECRET_KEY`, müssen alle Benutzer
-ihren API-Schlüssel neu eingeben. Bei Updates bleiben die Daten erhalten.
+The users' settings and the encryption key are stored in the Docker volume `sdu-data` – please
+include it in your backups. If the key is lost or `SECRET_KEY` changes, all users have to enter
+their API key again. Data is kept across updates.
 
-## Sicherheit
+## Security
 
-- Anmeldung über authentik, optional nur für bestimmte Gruppen.
-- API-Schlüssel verschlüsselt gespeichert, nie an den Browser zurückgegeben.
-- Mit `ALLOWED_IMMICH_HOSTS` legst du fest, welche Immich-Server eingetragen werden dürfen.
-- Der Container läuft ohne Administratorrechte.
-- **Täglicher Sicherheits-Scan** auf bekannte Schwachstellen (CVEs) in allen Abhängigkeiten und im
-  Docker-Image – das Ergebnis zeigt das Abzeichen „Sicherheits-Scan“ oben.
-- **Wöchentliche Sicherheits-Patches**: Gibt es neue Sicherheitsupdates, wird die aktuelle Version
-  automatisch neu gebaut, getestet und als nächste Patch-Version veröffentlicht (z. B. `1.0.0` →
-  `1.0.1`). Mit `:1` oder `:1.0` im Image-Eintrag kommen sie per `docker compose pull` an. Auch `latest`
-  wird wöchentlich neu gebaut.
+- Sign-in via authentik, optionally only for certain groups.
+- API keys are stored encrypted and never sent back to the browser.
+- `ALLOWED_IMMICH_HOSTS` defines which Immich servers may be entered.
+- The container runs without administrator privileges.
+- **Daily security scan** for known vulnerabilities (CVEs) in all dependencies and in the Docker
+  image – the "Security scan" badge at the top shows the result.
+- **Weekly security patches**: If there are new security updates, the current version is
+  automatically rebuilt, tested and published as the next patch version (e.g. `1.0.0` →
+  `1.0.1`). With `:1` or `:1.0` in the image entry they arrive via `docker compose pull`. `latest`
+  is rebuilt weekly as well.
 
-Details: [CONTRIBUTING.md → Sicherheit](CONTRIBUTING.md#sicherheit).
+Details: [CONTRIBUTING.md → Security](CONTRIBUTING.md#security).
 
 ---
 
-## 🛠️ Mitmachen
+## 🛠️ Contributing
 
-Aufbau der App, lokales Starten, Tests und wie Änderungen ins Projekt kommen:
+How the app is built, running it locally, tests and how changes get into the project:
 **[CONTRIBUTING.md](CONTRIBUTING.md)**.
 
-## Lizenz
+## License
 
-[MIT](LICENSE) © 2026 Dominik Laton. Die Lizenztexte der mitgelieferten Bibliotheken zeigt die
-laufende App unter `/THIRD-PARTY-LICENSES.md`.
+[MIT](LICENSE) © 2026 Dominik Laton. The license texts of the bundled libraries are shown by the
+running app at `/THIRD-PARTY-LICENSES.md`.
