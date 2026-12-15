@@ -16,9 +16,21 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
     PORT=3000 DATA_DIR=/data STATIC_DIR=/app/static
 WORKDIR /app
 COPY backend/requirements.txt ./
+# Wechselt der Wert (CI: Tagesdatum), läuft der folgende Schritt trotz Build-Cache neu.
+# "none" überspringt die Updates (nur für Umgebungen ohne Zugriff auf deb.debian.org).
+ARG SECURITY_UPDATES=yes
+# Sicherheitsupdates des Basis-Images einspielen (z. B. glibc, OpenSSL), auch wenn das offizielle
+# Image noch nicht neu gebaut wurde. pip wird nach der Installation entfernt: zur Laufzeit nicht
+# gebraucht, und damit entfallen auch dessen Schwachstellen im fertigen Image.
 RUN --mount=type=secret,id=ca_bundle,required=false \
     if [ -s /run/secrets/ca_bundle ]; then export PIP_CERT=/run/secrets/ca_bundle; fi; \
-    pip install --no-compile -r requirements.txt \
+    if [ "$SECURITY_UPDATES" != none ]; then \
+      apt-get update --error-on=any \
+      && apt-get upgrade -y --no-install-recommends \
+      && rm -rf /var/lib/apt/lists/*; \
+    fi \
+ && pip install --no-compile -r requirements.txt \
+ && pip uninstall -y pip \
  && useradd --system --uid 1000 --home /app app \
  && mkdir -p /data && chown app:app /data
 COPY backend/sdu ./sdu

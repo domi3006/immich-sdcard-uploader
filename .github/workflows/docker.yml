@@ -8,6 +8,9 @@ on:
     tags: ['v*']
   pull_request:
     branches: [main]
+  # Wöchentlich neu bauen: bringt Sicherheitsupdates des Basis-Images ins latest-Image
+  schedule:
+    - cron: '17 3 * * 1'
   workflow_dispatch:
 
 concurrency:
@@ -129,10 +132,15 @@ jobs:
             type=sha,format=short
             type=ref,event=pr
 
+      - name: Datum für Sicherheitsupdates
+        id: day
+        run: echo "date=$(date +%F)" >> "$GITHUB_OUTPUT"
+
       - name: Bauen (amd64 + arm64), auf main/Tags pushen
         uses: docker/build-push-action@v6
         with:
           context: .
+          build-args: SECURITY_UPDATES=${{ steps.day.outputs.date }}
           platforms: linux/amd64,linux/arm64
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
