@@ -10,53 +10,32 @@ Du brauchst nur einen USB-C-/Micro-USB-OTG-Kartenleser.
 
 [![Docker-Image](https://github.com/domi3006/immich-sdcard-uploader/actions/workflows/docker.yml/badge.svg)](https://github.com/domi3006/immich-sdcard-uploader/actions/workflows/docker.yml)
 
-Technik: **React-Oberfläche** (Vite) und **Python-Backend** (Starlette/uvicorn, httpx) in einem Container.
-
 ```
 [SD-Karte] → OTG-Leser → Android-Chrome ──HTTPS──► sd-uploader (Docker) ──► Immich des Benutzers
                                 │                         ▲
                                 └──── Login ──► authentik (OIDC)
 ```
 
+Diese Anleitung richtet sich an alle, die den Uploader **einrichten und benutzen**. Technische
+Hintergründe, Tests und die Mitarbeit am Code stehen in **[develop.md](develop.md)**.
+
 ## Funktionen
 
-- **Mehrbenutzer mit authentik-Login (OpenID Connect)**: Jeder Benutzer meldet sich mit seinem
-  authentik-Konto an und trägt in den **Einstellungen seinen eigenen Immich-Server und API-Key** ein.
-  - Der API-Key wird beim Speichern gegen Immich geprüft (gültig? Upload-Recht?)
-  - Der Key wird **AES-256-GCM-verschlüsselt** gespeichert und nie an den Browser zurückgegeben
-  - Optional: Zugriff nur für bestimmte authentik-Gruppen, nur bestimmte Immich-Server erlaubt
-  - Abmelden meldet auch bei authentik ab
-- Alternativ **Einzelbenutzer-Modus** ohne Anmeldung (ein fester Immich-Server aus `.env`)
-- Auswahl der **ganzen SD-Karte als Ordner** (über HTTPS, neuere Chrome-Versionen) oder einzelner Dateien (funktioniert immer)
-- Sony-Struktur wird verstanden: `DCIM/*MSDCF` (JPG + ARW), `PRIVATE/M4ROOT/CLIP` (XAVC-S-MP4),
-  `PRIVATE/AVCHD/…/STREAM` (MTS). Vorschaubilder (`THMBNL`) und Verwaltungsdateien werden übersprungen.
+- **Mehrere Benutzer mit authentik-Login (OpenID Connect)**: Jeder meldet sich mit seinem
+  authentik-Konto an und trägt in den Einstellungen seinen **eigenen Immich-Server und API-Key** ein.
+  Der Key wird beim Speichern geprüft und verschlüsselt auf dem Server abgelegt.
+  Optional nur für bestimmte authentik-Gruppen bzw. nur bestimmte Immich-Server.
+- Alternativ **Einzelbenutzer-Modus** ohne Anmeldung (ein fester Immich-Server).
+- **Ganze SD-Karte als Ordner wählen** (über HTTPS) oder einzelne Dateien (funktioniert immer).
+  Die Sony-Ordnerstruktur wird erkannt; Vorschau- und Verwaltungsdateien der Kamera werden übersprungen.
 - Filter: Fotos / RAW / Videos
-- **Vorschau nach Aufnahmetagen**: Die Karte wird nach Tagen gruppiert (RAW+JPG als ein Bild). Ganze Tage oder einzelne Bilder lassen sich abwählen, um nur einen
-  Teil der Karte zu importieren. Standard: alles ausgewählt. Schnellwahl „Alle / Keine / Nur neue“.
-- **Vorschaubilder direkt von der SD-Karte** – es wird kein Bild dekodiert oder verkleinert:
-  - Fotos: das von der Kamera in jede JPG-/ARW-Datei eingebettete Vorschau-JPEG; gelesen werden nur
-    dessen wenige KB.
-  - Videos: Sonys eigene Vorschaubilder aus `PRIVATE/M4ROOT/THMBNL/<Clip>T01.JPG`
-    (werden angezeigt, aber nicht hochgeladen).
-  - Nur Dateien ganz ohne Vorschau (z. B. fremde JPGs) werden im Browser verkleinert.
-  - Vorschaubilder laden erst, wenn die Kachel sichtbar wird.
-- **Schnelles Einlesen**: Für Aufnahmedatum, Kamera und Vorschau werden pro Datei nur die ersten
-  72 KB gelesen statt wie bisher 512 KB (bei Bedarf wird einmal nachgelesen), also etwa 7-mal weniger
-  Daten von der Karte.
-- **Aufnahmedatum**: Hat ein Bild kein EXIF-Aufnahmedatum, wird das Datum der Datei auf der Karte
-  verwendet (als Kamera-Uhrzeit, sodass es in Immich richtig zwischen den übrigen Bildern einsortiert wird).
-- **RAW+JPG als Stapel in Immich**: JPG und ARW einer Aufnahme werden nach dem Upload über die
-  Stack-Funktion von Immich verbunden. Das JPG ist das Titelbild, das ARW liegt im Stapel dahinter
-  (in der Zeitleiste ein Bild). Ins Album kommt nur das JPG, das ARW bleibt über den Stapel erreichbar.
-  Wurde nur ein ARW aufgenommen (Kamera auf „RAW“), wird es ganz normal
-  als einzelnes Bild hochgeladen, mit Aufnahmedatum und Vorschaubild aus der RAW-Datei.
-- **Duplikaterkennung vor dem Upload** ohne die Karte komplett zu lesen: Das Backend sucht in Immich
-  (Metadaten-Suche, Zeitraum der Aufnahmen ±1 Tag) nach Dateien mit gleichem **Namen und gleicher Größe**.
-  Was dort nicht gefunden wird, gilt als neu; hat Immich es doch schon (z. B. umbenannt), meldet der Upload
-  es als Duplikat. Nur wenn die Suche nicht möglich ist (API-Key ohne `asset.read`), wird wie früher die
-  SHA-1-Prüfsumme im Browser berechnet und per `bulk-upload-check` abgeglichen.
-- Upload mit Fortschritt, 2 parallelen Uploads und automatischen Wiederholungen;
-  große Videos werden ohne Zwischenspeicherung an Immich durchgestreamt
+- **Vorschau nach Aufnahmetagen** mit Vorschaubildern direkt von der Karte: ganze Tage oder einzelne
+  Bilder ab- und anwählen, um nur einen Teil der Karte zu importieren. Schnellwahl „Alle / Keine / Nur neue“.
+- **Bereits hochgeladene Fotos werden erkannt** und als „in Immich“ markiert – sie werden nicht
+  noch einmal hochgeladen.
+- **RAW+JPG als Stapel**: JPG und ARW einer Aufnahme werden in Immich gestapelt (in der Zeitleiste
+  ein Bild, das JPG vorne). Ins Album kommt nur das JPG. Reine ARW-Aufnahmen werden ganz normal hochgeladen.
+- **Aufnahmedatum** aus den Bilddaten; fehlt es, wird das Datum der Datei verwendet.
 - **Alben** – Standard: **ein Album pro Aufnahmetag**, automatisch benannt **`<Präfix>-JJJJ.MM.TT`**.
   - Jeder Tag hat in der Vorschau sein eigenes Albumfeld: Namen anpassen (z. B. „Hochzeit Anna“),
     mit ↺ zurücksetzen oder leeren, damit dieser Tag kein Album bekommt.
@@ -64,9 +43,8 @@ Technik: **React-Oberfläche** (Vite) und **Python-Backend** (Starlette/uvicorn,
     frei änderbar) oder kein Album.
   - Präfix pro Benutzer einstellbar; ohne Präfix wird das Kameramodell verwendet
     (`ILCE-6000` → `a6000`), sonst `kamera`.
-- Unterstützt Immich v1.1xx/v2.x und v3+/v4 – automatisch erkannt
-- Schlanke Oberfläche: nur React als Laufzeitabhängigkeit. Tausende Kacheln bleiben flüssig (memoisierte
-  Kacheln, gedrosselte Fortschrittsanzeige, `content-visibility`, Prüfsummen im Web Worker)
+- Upload mit Fortschrittsanzeige und automatischen Wiederholungen, auch für große Videos.
+- Unterstützt Immich v1.1xx, v2.x und v3+ (automatisch erkannt).
 
 ## Installation mit authentik (Mehrbenutzer)
 
@@ -94,10 +72,8 @@ docker compose up -d
 ```
 
 `docker compose` verwendet das fertige Image `ghcr.io/domi3006/immich-sdcard-uploader:latest`
-(amd64 und arm64, z. B. Raspberry Pi), das die GitHub Action bei jedem Push auf `main` baut.
-Wer nur geprüfte Versionen möchte, trägt stattdessen eine Versionsnummer ein, z. B.
-`ghcr.io/domi3006/immich-sdcard-uploader:0.1` (siehe [Versionen](#versionen)).
-Selbst bauen: `docker compose up -d --build`.
+(amd64 und arm64, z. B. Raspberry Pi). Welche Image-Version du eintragen kannst, steht unter
+[Versionen und Updates](#versionen-und-updates).
 
 Die App muss über **genau die `PUBLIC_URL`** aufgerufen werden (Redirect-URI!). Empfohlen ist dein
 vorhandener Reverse-Proxy (Nginx Proxy Manager, Traefik, Caddy …) mit HTTPS:
@@ -261,102 +237,45 @@ setzen – siehe Variante B in `.env.example`. Läuft auch über reines HTTP im 
 | `HOST_PORT` | beide | Port auf dem Host (Standard 3000) |
 | `TLS_CERT_FILE` / `TLS_KEY_FILE` | beide | HTTPS direkt im Container |
 
-**Update von der früheren Node.js-Fassung:** Das Daten-Volume wird unverändert weiterverwendet. Gespeicherte
-Einstellungen, verschlüsselte API-Keys und Anmeldungen bleiben gültig.
-
 **Daten:** Benutzereinstellungen und der automatisch erzeugte Schlüssel liegen im Docker-Volume
 `sdu-data` (`/data/users.json`, `/data/secret.key`). Bitte mitsichern. Geht `secret.key` verloren
 oder ändert sich `SECRET_KEY`, müssen alle Benutzer ihren API-Key neu eingeben.
 
-## Sicherheit
+## Versionen und Updates
 
-- Login per Authorization Code Flow mit PKCE, `state` und `nonce`; ID-Token-Prüfung von `iss`, `aud`, `exp`, `nonce`
-- Sitzung als HMAC-signiertes, `HttpOnly`-, `SameSite=Lax`-Cookie (über HTTPS mit `Secure`)
-- Zustandsändernde Anfragen von fremden Origins werden abgelehnt
-- API-Keys verschlüsselt gespeichert, nie an den Browser ausgeliefert, Datei mit Rechten `600`
-- Der Container läuft als unprivilegierter Benutzer
-
-## Tests
-
-| Skript | Was |
+| Image-Tag | Wofür |
 |---|---|
-| `backend`: `python -m pytest` | Backend-Unit-Tests: alle Endpunkte gegen ein nachgebildetes Immich, Verschlüsselung/Sitzungen kompatibel zur Node.js-Version, URL-Prüfung |
-| `web`: `npm test` | EXIF-Leser (liest nur den Dateianfang, liest bei Bedarf nach) |
-| `test/run-tests.sh` | Baut den Container und testet mit Playwright (**Android-/Pixel-7-Emulation**) gegen Mock-Immich (v2 und v3, nach offizieller OpenAPI-Spezifikation): Einzelbenutzer, Passwortschutz, Mehrbenutzer mit Mock-OIDC |
-| `test/run-immich-test.sh` | Startet ein **echtes Immich** (Server, Postgres, Redis) und eine simulierte a6000-Karte (3 Aufnahmetage, RAW+JPG, Bild ohne EXIF-Datum, Video) und prüft Vorschau, Teilimport, Datum ohne EXIF, automatische/eigene Albumnamen, Album pro Tag. Benötigt zusätzlich Python mit Pillow + piexif und ffmpeg |
-| `test/run-traefik-test.sh` | Startet ein **echtes Traefik v3** mit beiden Beispielen aus `deploy/traefik/` (Labels und dynamic-Datei) und führt die E2E-Tests durch den Proxy aus. Prüft außerdem, dass ein langsamer Upload (> 60 s) nur mit `readTimeout: 0` durchkommt |
-| `test/run-authentik-test.sh` | Startet ein **echtes authentik** (postgres, redis, server, worker), richtet Provider, Gruppen und Benutzer per API ein und testet den kompletten Login/Logout und die Benutzereinstellungen |
+| `latest` | immer der neueste Stand (jede übernommene Änderung) |
+| `0.1` | neuestes Release der Reihe 0.1.x – bekommt nur Fehlerkorrekturen |
+| `0.1.0` | genau dieses Release, ändert sich nie |
 
-Geprüft wird u. a.: Login, Gruppen-Beschränkung, erstes Einrichten, falscher API-Key, unerlaubter Host,
-getrennte Immich-Server je Benutzer, verschlüsselte Ablage, Sitzung über Container-Neustart, Abmelden,
-abgelehnte gefälschte Cookies und Cross-Site-Anfragen, Ordner-Scan einer a6000-Karte, 300-MB-Video,
-Duplikate, Alben, Zugriff ohne HTTPS.
+Die verfügbaren Versionen und ihre Änderungen stehen unter
+[Releases](https://github.com/domi3006/immich-sdcard-uploader/releases). Aktualisieren:
 
 ```bash
-cd test && ./run-tests.sh && ./run-immich-test.sh && ./run-authentik-test.sh   # benötigt Docker, Node 20+ und Playwright
+docker compose pull && docker compose up -d
 ```
 
-Die Skripte bauen das Image einmal über `test/build-image.sh` (`SKIP_BUILD=1` nutzt ein vorhandenes).
-Hinter einem TLS-Proxy: `CA_BUNDLE=/pfad/ca.crt ./run-tests.sh`.
+Das Daten-Volume bleibt dabei erhalten; gespeicherte Einstellungen und Anmeldungen bleiben gültig
+(auch beim Wechsel von der früheren Node.js-Fassung).
 
-**Entwickeln:** `cd backend && IMMICH_URL=… IMMICH_API_KEY=… python -m sdu` (Port 3000) und
-`cd web && npm run dev`. Vite leitet `/app` und `/auth` an das Backend weiter.
+## Sicherheit
 
-## Docker-Image (GitHub Action)
+- Anmeldung über authentik (OpenID Connect); die Sitzung liegt in einem geschützten Cookie.
+- API-Keys werden verschlüsselt gespeichert und nie an den Browser zurückgegeben.
+- Mit `ALLOWED_IMMICH_HOSTS` lässt sich festlegen, welche Immich-Server eingetragen werden dürfen.
+- Der Container läuft als unprivilegierter Benutzer.
 
-**Entwicklung nur über Pull Requests:** `main` ist geschützt, direkte Pushes sind gesperrt (auch für
-Admins). Jede Änderung kommt über einen eigenen Branch und einen Pull Request gegen `main`. Er lässt sich
-erst zusammenführen, wenn **alle Tests** grün sind und der Branch auf dem aktuellen `main` aufbaut.
-Die Historie bleibt linear: nur „Rebase and merge“, keine Merge-Commits.
+Details zur Umsetzung: [develop.md → Sicherheit](develop.md#sicherheit).
 
-`.github/workflows/docker.yml` führt bei jedem Push und Pull Request alle Tests aus: Unit-Tests,
-E2E mit Mock-Immich, echtem Immich, echtem authentik und Traefik. Danach baut sie das
-Image für `linux/amd64` und `linux/arm64`. Bei Pushes auf `main` bzw. Tags `v*` wird es nach
-`ghcr.io/domi3006/immich-sdcard-uploader` veröffentlicht (`latest`, Versionsnummer, Commit-SHA).
-Pull Requests werden nur gebaut, nicht veröffentlicht.
+## Mitmachen
 
-Hinweis: Ein neues GHCR-Paket ist zunächst **privat**. Entweder unter *GitHub → Packages →
-immich-sdcard-uploader → Package settings* auf „Public“ stellen oder auf dem Server einmal
-`docker login ghcr.io` ausführen.
-
-## Versionen
-
-Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/): `vMAJOR.MINOR.PATCH`,
-z. B. `v0.1.0`. PATCH = nur Fehlerkorrekturen, MINOR = neue Funktionen ohne nötige Anpassungen,
-MAJOR = Änderungen, die eine Anpassung der Einrichtung erfordern (bei `0.x` noch jederzeit möglich).
-
-Ein Release entsteht auf GitHub unter *Releases → Draft a new release* mit einem neuen Tag `vX.Y.Z`
-auf `main`. Der Tag startet die Action; nach erfolgreichen Tests erscheinen die Images:
-
-| Image-Tag | Bedeutung |
-|---|---|
-| `0.1.0` | genau dieses Release |
-| `0.1` | neuestes Release der Reihe 0.1.x (Fehlerkorrekturen kommen automatisch) |
-| `latest` | aktueller Stand von `main` |
-| `sha-…` | ein bestimmter Commit |
-
-Bei jedem Release bitte auch `version` in `web/package.json` anpassen (per Pull Request).
-
-## Projektstruktur
-
-```
-backend/sdu/app.py        Routen, Immich-Proxy (Upload-Streaming), Einstellungen, statische Dateien
-backend/sdu/auth.py       OIDC-Login und Sitzungen
-backend/sdu/store.py      Benutzereinstellungen (AES-256-GCM)
-backend/sdu/immich.py     Immich-API-Zugriff, Verbindungstest
-backend/tests/            pytest
-web/src/components/       React-Komponenten (Einstellungen, Auswahl, Tage/Kacheln, Album, Fortschritt)
-web/src/lib/controller.js Ablauf: Einlesen, Abgleich, Upload, Alben
-web/src/lib/exif.js       EXIF-Leser (Datum, Kamera, eingebettetes Vorschaubild)
-web/src/lib/thumbs.js     Vorschaubilder von der SD-Karte (lazy, max. 3 parallel)
-web/src/workers/          SHA-1 im Web Worker
-deploy/traefik/           Traefik-Beispiele (Labels, dynamic-Datei, statischer Ausschnitt)
-test/                     Mock-Immich, Mock-OIDC, authentik-Setup, E2E-Tests
-```
+Wie die App aufgebaut ist, wie man sie lokal startet und testet und wie Änderungen per Pull Request
+in das Projekt kommen, beschreibt **[develop.md](develop.md)**.
 
 ## Lizenz
 
 [MIT](LICENSE) © 2026 Dominik Laton
 
-Die Lizenztexte der im Frontend gebündelten Bibliotheken (React u. a.) erzeugt der Build
-automatisch; der laufende Container liefert sie unter `/THIRD-PARTY-LICENSES.md` aus.
+Die Lizenztexte der mitgelieferten Bibliotheken (React u. a.) liefert der laufende Container unter
+`/THIRD-PARTY-LICENSES.md` aus.
