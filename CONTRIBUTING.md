@@ -33,12 +33,14 @@ Backend (`backend/sdu`):
 | Endpoint | Purpose |
 |---|---|
 | `GET /app/me`, `GET /app/config` | User, Immich version, album prefix |
+| `PUT /app/settings`, `DELETE /app/settings` | Save (after a connection test) or delete the user's Immich settings (multi-user only) |
 | `POST /app/known` | Quick check: file name + size against Immich's metadata search |
 | `POST /app/check` | Check by SHA-1 (`bulk-upload-check`), fallback for `/app/known` |
 | `POST /app/upload` | Upload, streamed to `POST /api/assets` |
 | `POST /app/stack` | Stack RAW+JPG (`POST /stacks`, on 404 fallback to `PUT /assets` with `stackParentId`) |
 | `POST /app/album` | Create an album or add assets |
 | `/auth/*` | OIDC login, callback, logout |
+| `GET /healthz` | Health check |
 
 ## Technical details
 
@@ -104,8 +106,7 @@ therefore determines the duration, not the bandwidth.
 React is the only runtime dependency. The file list lives outside React in small stores
 (`lib/store.js`, `useSyncExternalStore`); memoized tiles, a throttled progress display (80 ms)
 and `content-visibility` keep thousands of tiles smooth. The rules from
-`.claude/skills/vercel-react-best-practices` apply to new code. The user interface texts are
-currently German.
+`.claude/skills/vercel-react-best-practices` apply to new code.
 
 ## Local development
 
@@ -244,12 +245,15 @@ Notes:
 
 ```
 backend/sdu/app.py        Routes, Immich proxy (upload streaming, quick check), static files
+backend/sdu/config.py     Configuration from environment variables
 backend/sdu/auth.py       OIDC login and sessions
 backend/sdu/store.py      User settings (AES-256-GCM)
 backend/sdu/immich.py     Immich API access, connection test
 backend/tests/            pytest
 web/src/components/       React components (settings, picker, days/tiles, album, progress)
 web/src/lib/controller.js Flow: reading, matching, upload, stacks, albums
+web/src/lib/store.js      Minimal external store for React (useSyncExternalStore)
+web/src/lib/api.js        Calls to the backend (/app/*)
 web/src/lib/files.js      File types, Sony card layout, folder scan
 web/src/lib/scan.js       Parallel reading of capture dates (RAW+JPG only once)
 web/src/lib/exif.js       EXIF reader (date, camera, embedded preview)
