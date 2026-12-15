@@ -156,7 +156,8 @@ die eine Anpassung der Einrichtung erfordern (bei `0.x` jederzeit möglich).
 
 1. Per Pull Request `version` in `web/package.json` (und `package-lock.json`) anpassen.
 2. GitHub → *Releases → Draft a new release* → neuer Tag `vX.Y.Z` auf `main`.
-3. Der Tag startet die Action; nach grünen Tests erscheinen die Images `X.Y.Z` und `X.Y`.
+3. Der Tag startet die Action; nach grünen Tests erscheinen die Images `X.Y.Z`, `X.Y` und `X`
+   (`X` erst ab 1.0; bei `0.x` entfällt es).
 
 ### Automatische Sicherheits-Patches
 
@@ -167,13 +168,13 @@ die eine Anpassung der Einrichtung erfordern (bei `0.x` jederzeit möglich).
    pip entfernen) – so funktioniert es auch für ältere Releases.
 2. Vergleicht den Paketstand (`.github/patch-release/fingerprint.sh`) mit dem veröffentlichten Image
    `X.Y.Z`. Ohne Änderung endet der Lauf.
-3. Sonst: Trivy-Prüfung, alle E2E-Tests des Releases mit dem neuen Image, dann Images `X.Y.(Z+1)`
-   und `X.Y`, Git-Tag und GitHub-Release mit der Liste der geänderten Pakete.
+3. Sonst: Trivy-Prüfung, alle E2E-Tests des Releases mit dem neuen Image, dann Images `X.Y.(Z+1)`,
+   `X.Y` und `X`, Git-Tag und GitHub-Release mit der Liste der geänderten Pakete.
 
 Hinweise:
 - Der Patch-Tag zeigt auf denselben Commit wie `vX.Y.Z`; `version` in `web/package.json` bleibt
   daher auf `X.Y.Z` stehen (der Code ist ja unverändert).
-- Ein manuelles Release danach nimmt die nächste freie Nummer (z. B. `v0.1.2` oder `v0.2.0`).
+- Ein manuelles Release danach nimmt die nächste freie Nummer (z. B. `v1.0.2` oder `v1.1.0`).
 - Manuell starten: *Actions → Sicherheits-Patch-Release → Run workflow*, mit `dry_run` nur prüfen.
   Pull Requests, die den Workflow ändern, laufen automatisch als Probelauf.
 - Tags und Releases legt der Workflow mit dem `GITHUB_TOKEN` an; das löst den normalen Docker-Workflow
