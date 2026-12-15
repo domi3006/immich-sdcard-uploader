@@ -1,7 +1,7 @@
 'use strict';
 /*
- * Richtet ein frisches, echtes Immich ein: Admin (alice) + zweiter Benutzer (bob),
- * je ein API-Key. Ausgabe als JSON: {alice: key, bob: key}
+ * Sets up a fresh, real Immich: admin (alice) + second user (bob),
+ * one API key each. Output as JSON: {alice: key, bob: key}
  */
 const IMMICH = process.env.IMMICH || 'http://localhost:2283';
 
@@ -28,7 +28,7 @@ async function keyFor(email, password) {
     try { up = (await fetch(IMMICH + '/api/server/ping')).ok; } catch { /* startet */ }
     if (!up) await new Promise((r) => setTimeout(r, 2000));
   }
-  if (!up) throw new Error(`Immich ist nach ${waitSec} s nicht erreichbar`);
+  if (!up) throw new Error(`Immich is not reachable after ${waitSec} s`);
   await api('POST', '/auth/admin-sign-up', { email: 'alice@example.com', password: 'Alice-Pass1', name: 'Alice Immich' });
   const { accessToken } = await api('POST', '/auth/login', { email: 'alice@example.com', password: 'Alice-Pass1' });
   await api('POST', '/admin/users', { email: 'bob@example.com', password: 'Bob-Pass1', name: 'Bob Immich', shouldChangePassword: false }, accessToken);

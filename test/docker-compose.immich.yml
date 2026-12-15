@@ -1,4 +1,4 @@
-# Integrationstest mit ECHTEM Immich (Server + Postgres + Redis) + Mock-OIDC + Uploader
+# Integration test with a REAL Immich (server + Postgres + Redis) + mock OIDC + uploader
 name: sd-uploader-immich-test
 services:
   immich-server:
@@ -12,7 +12,7 @@ services:
       IMMICH_MACHINE_LEARNING_ENABLED: "false"
       TZ: Europe/Berlin
     ports: ["2283:2283"]
-    # Erst starten, wenn Postgres bereit ist; sonst beendet sich Immich beim ersten Verbindungsversuch
+    # Start only when Postgres is ready; otherwise Immich exits on the first connection attempt
     depends_on:
       database: { condition: service_healthy }
       redis: { condition: service_started }
@@ -30,7 +30,7 @@ services:
     environment: { ISSUER: http://oidc:9000/application/o/sd-uploader }
     ports: ["9000:9000"]
   sd-uploader:
-    image: ${SDU_IMAGE:-sd-uploader:test}  # gebaut von build-image.sh
+    image: ${SDU_IMAGE:-sd-uploader:test}  # built by build-image.sh
     environment:
       PUBLIC_URL: http://localhost:3001
       OIDC_ISSUER: http://oidc:9000/application/o/sd-uploader/

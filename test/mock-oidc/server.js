@@ -1,8 +1,8 @@
 'use strict';
 /**
- * Minimaler OIDC-Provider für Tests (Authorization Code + PKCE), Verhalten wie authentik:
- * Discovery, Authorize (Login-Formular), Token (prüft client_secret, redirect_uri, PKCE),
- * Userinfo (inkl. groups), End-Session.
+ * Minimal OIDC provider for tests (authorization code + PKCE), behaves like authentik:
+ * discovery, authorize (login form), token (checks client_secret, redirect_uri, PKCE),
+ * userinfo (incl. groups), end session.
  */
 const http = require('node:http');
 const crypto = require('node:crypto');
@@ -86,7 +86,7 @@ http.createServer(async (req, res) => {
 
   if (p === base + '/end-session') {
     res.writeHead(200, { 'content-type': 'text/html' });
-    return res.end('<title>Abgemeldet</title><p id="loggedout">Abgemeldet</p>');
+    return res.end('<title>Signed out</title><p id="loggedout">Signed out</p>');
   }
   send(res, 404, { error: 'not found' });
 }).listen(PORT, () => console.log('mock oidc', ISSUER));

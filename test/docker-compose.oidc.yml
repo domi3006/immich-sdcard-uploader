@@ -1,4 +1,4 @@
-# Testumgebung Mehrbenutzer: Mock-OIDC (wie authentik) + zwei Mock-Immich (v3 und v2) + Uploader
+# Multi-user test environment: mock OIDC (like authentik) + two mock Immich (v3 and v2) + uploader
 name: sd-uploader-oidc-test
 services:
   oidc:
@@ -21,7 +21,7 @@ services:
     environment: { MOCK_MAJOR: "2", MOCK_API_KEY: key-bob }
     ports: ["2284:2283"]
   sd-uploader:
-    image: ${SDU_IMAGE:-sd-uploader:test}  # gebaut von build-image.sh
+    image: ${SDU_IMAGE:-sd-uploader:test}  # built by build-image.sh
     environment:
       PUBLIC_URL: http://localhost:3001
       OIDC_ISSUER: http://oidc:9000/application/o/sd-uploader/
