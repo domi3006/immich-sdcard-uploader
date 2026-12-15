@@ -17,7 +17,7 @@ Du brauchst nur einen USB-C-/Micro-USB-OTG-Kartenleser.
 ```
 
 Diese Anleitung richtet sich an alle, die den Uploader **einrichten und benutzen**. Technische
-Hintergründe, Tests und die Mitarbeit am Code stehen in **[develop.md](develop.md)**.
+Hintergründe, Tests und die Mitarbeit am Code stehen in **[CONTRIBUTING.md](CONTRIBUTING.md)**.
 
 ## Funktionen
 
@@ -266,12 +266,12 @@ Das Daten-Volume bleibt dabei erhalten; gespeicherte Einstellungen und Anmeldung
 - Mit `ALLOWED_IMMICH_HOSTS` lässt sich festlegen, welche Immich-Server eingetragen werden dürfen.
 - Der Container läuft als unprivilegierter Benutzer.
 
-Details zur Umsetzung: [develop.md → Sicherheit](develop.md#sicherheit).
+Details zur Umsetzung: [CONTRIBUTING.md → Sicherheit](CONTRIBUTING.md#sicherheit).
 
 ## Mitmachen
 
 Wie die App aufgebaut ist, wie man sie lokal startet und testet und wie Änderungen per Pull Request
-in das Projekt kommen, beschreibt **[develop.md](develop.md)**.
+in das Projekt kommen, beschreibt **[CONTRIBUTING.md](CONTRIBUTING.md)**.
 
 ## Lizenz
 
