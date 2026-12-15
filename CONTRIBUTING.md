@@ -1,136 +1,140 @@
-# Mitarbeit und Entwicklung
+# Contributing and development
 
-Technische Dokumentation für alle, die am Code arbeiten. Einrichtung und Bedienung für Anwender
-stehen in der [README](README.md).
+Technical documentation for everyone working on the code. Setup and usage for end users are
+described in the [README](README.md).
 
-## Architektur
+## Architecture
 
-Ein Container mit **React-Oberfläche** (Vite) und **Python-Backend** (Starlette/uvicorn, httpx).
+One container with a **React user interface** (Vite) and a **Python backend** (Starlette/uvicorn,
+httpx).
 
 ```
-[SD-Karte] → OTG-Leser → Android-Chrome ──HTTPS──► sd-uploader (Docker) ──► Immich des Benutzers
+[SD card] → OTG reader → Android Chrome ──HTTPS──► sd-uploader (Docker) ──► the user's Immich
                                 │                         ▲
-                                └──── Login ──► authentik (OIDC)
+                                └───── login ──► authentik (OIDC)
 ```
 
-- **Browser:** liest die SD-Karte (File System Access API bzw. `<input type=file>`), zeigt die
-  Vorschau, steuert Abgleich, Upload, Stapel und Alben (`web/src/lib/controller.js`).
-- **Backend:** Anmeldung (OIDC), Benutzereinstellungen, und ein schmaler Proxy zu Immich unter
-  `/app/*`. Der API-Key verlässt nie den Server. Uploads werden 1:1 an Immich durchgestreamt,
-  ohne Zwischenspeichern.
-- **Docker:** mehrstufiger Build (`node:22-alpine` baut das Frontend, `python:3.12-slim` führt aus).
+- **Browser:** reads the SD card (File System Access API or `<input type=file>`), shows the
+  preview and drives matching, upload, stacks and albums (`web/src/lib/controller.js`).
+- **Backend:** sign-in (OIDC), user settings and a thin proxy to Immich under `/app/*`. The API
+  key never leaves the server. Uploads are streamed to Immich 1:1 without buffering.
+- **Docker:** multi-stage build (`node:22-alpine` builds the frontend, `python:3.12-slim` runs it).
 
-### Backend-Endpunkte
+### Backend endpoints
 
-| Endpunkt | Zweck |
+| Endpoint | Purpose |
 |---|---|
-| `GET /app/me`, `GET /app/config` | Benutzer, Immich-Version, Album-Präfix |
-| `POST /app/known` | Schnellabgleich: Dateiname + Größe gegen die Immich-Metadaten-Suche |
-| `POST /app/check` | Abgleich per SHA-1 (`bulk-upload-check`), Rückfall für `/app/known` |
-| `POST /app/upload` | Upload, als Stream an `POST /api/assets` |
-| `POST /app/stack` | RAW+JPG stapeln (`POST /stacks`, bei 404 Rückfall `PUT /assets` mit `stackParentId`) |
-| `POST /app/album` | Album anlegen bzw. Assets hinzufügen |
-| `/auth/*` | OIDC-Login, Callback, Logout |
+| `GET /app/me`, `GET /app/config` | User, Immich version, album prefix |
+| `POST /app/known` | Quick check: file name + size against Immich's metadata search |
+| `POST /app/check` | Check by SHA-1 (`bulk-upload-check`), fallback for `/app/known` |
+| `POST /app/upload` | Upload, streamed to `POST /api/assets` |
+| `POST /app/stack` | Stack RAW+JPG (`POST /stacks`, on 404 fallback to `PUT /assets` with `stackParentId`) |
+| `POST /app/album` | Create an album or add assets |
+| `/auth/*` | OIDC login, callback, logout |
 
-## Technische Details
+## Technical details
 
-### Einlesen der SD-Karte
+### Reading the SD card
 
-Auf Android liegt die Karte hinter dem Storage Access Framework: Jeder Dateizugriff kostet eine
-feste Wartezeit, unabhängig von der Datenmenge. Bei tausenden Dateien bestimmt deshalb die Zahl
-der Zugriffe die Dauer, nicht die Bandbreite.
+On Android the card sits behind the Storage Access Framework: every file access costs a fixed
+delay, regardless of the amount of data. With thousands of files the number of accesses
+therefore determines the duration, not the bandwidth.
 
-- **Ordnersuche** (`lib/files.js`): `getFile()` je Ordner mit 8 parallelen Zugriffen.
-- **Aufnahmedaten** (`lib/scan.js`, `lib/exif.js`): 8 parallele Zugriffe. Gelesen werden nur die
-  ersten 72 KB (ein JPEG-APP1-Segment ist höchstens 64 KB, bei Sony-ARW liegen die Header am
-  Anfang), bei Bedarf einmal bis 512 KB.
-- **RAW+JPG** mit gleichem Namen im gleichen Ordner bilden eine Aufnahme. Nur das JPG wird gelesen,
-  das ARW übernimmt Datum und Kamera (ohne das Vorschaubild, dessen Bytes zur anderen Datei
-  gehören). Das ARW wird nur gelesen, wenn das JPG kein EXIF-Datum hat.
-- Ohne EXIF-Datum gilt das Dateidatum, als „Kamerazeit“ ohne Zeitzone an Immich übergeben.
-- Das Protokoll zeigt die Dauer von Suche und Einlesen sowie die Zahl der geöffneten Dateien.
+- **Folder scan** (`lib/files.js`): `getFile()` per folder with 8 parallel accesses.
+- **Capture dates** (`lib/scan.js`, `lib/exif.js`): 8 parallel accesses. Only the first 72 KB
+  are read (a JPEG APP1 segment is at most 64 KB, Sony ARW files have their headers at the
+  start), if needed once up to 512 KB.
+- **RAW+JPG** with the same name in the same folder form one shot. Only the JPG is read; the ARW
+  takes over date and camera (without the preview image, whose bytes belong to the other file).
+  The ARW is only read if the JPG has no EXIF date.
+- Without an EXIF date the file date is used and passed to Immich as "camera time" without a
+  time zone.
+- The log shows the duration of scanning and reading as well as the number of files opened.
 
-### Vorschaubilder
+### Thumbnails
 
-`lib/thumbs.js` dekodiert keine Bilder:
+`lib/thumbs.js` does not decode images:
 
-- Fotos: das von der Kamera eingebettete Vorschau-JPEG (nur dessen Byte-Ausschnitt, wenige KB),
-  gedreht per CSS nach EXIF-Ausrichtung.
-- Videos: Sonys `PRIVATE/M4ROOT/THMBNL/<Clip>T01.JPG` (angezeigt, nicht hochgeladen).
-- Nur ohne beides: Verkleinern per `createImageBitmap`.
-- Geladen wird erst, wenn die Kachel sichtbar wird (IntersectionObserver), höchstens 3 gleichzeitig.
+- Photos: the preview JPEG embedded by the camera (only its byte range, a few KB), rotated via
+  CSS according to the EXIF orientation.
+- Videos: Sony's `PRIVATE/M4ROOT/THMBNL/<clip>T01.JPG` (shown, not uploaded).
+- Only if neither exists: downscaling via `createImageBitmap`.
+- Loading starts only when the tile becomes visible (IntersectionObserver), at most 3 at a time.
 
-### Abgleich mit Immich
+### Matching with Immich
 
-1. **Schnellabgleich** (`/app/known`): Das Backend fragt `POST /search/metadata` für die
-   Aufnahmetage ±1 Tag ab (benachbarte Tage zusammengefasst, je Seite 1000 Assets, mit
-   `withExif` und `withDeleted`) und vergleicht `originalFileName` + `exifInfo.fileSizeInByte`.
-   Die Dateien werden dafür nicht gelesen. Nicht gefundene Dateien gelten als neu; hat Immich sie
-   doch (z. B. umbenannt), meldet `POST /assets` beim Upload `duplicate`.
-2. **Rückfall** (Suche nicht möglich, z. B. API-Key ohne `asset.read`): SHA-1 jeder Datei im Web
-   Worker (`crypto.subtle`, ohne sicheren Kontext eine JS-Implementierung), dann
-   `bulk-upload-check`. Prüfsummen werden im `localStorage` zwischengespeichert.
+1. **Quick check** (`/app/known`): the backend queries `POST /search/metadata` for the capture
+   days ±1 day (adjacent days merged, 1000 assets per page, with `withExif` and `withDeleted`)
+   and compares `originalFileName` + `exifInfo.fileSizeInByte`. The files are not read for
+   this. Files not found count as new; if Immich has them after all (e.g. renamed),
+   `POST /assets` reports `duplicate` on upload.
+2. **Fallback** (search not possible, e.g. API key without `asset.read`): SHA-1 of every file in a
+   web worker (`crypto.subtle`, a JS implementation without a secure context), then
+   `bulk-upload-check`. Checksums are cached in `localStorage`.
 
-### Upload, Stapel und Alben
+### Upload, stacks and albums
 
-- 2 parallele Uploads, bis zu 3 Versuche. Das Backend streamt mit Timeouts
-  `connect=30 s, write=120 s, read=300 s`; bricht Immich weg, antwortet es mit 502.
-- Immich ≤ v2 braucht `deviceAssetId`/`deviceId`, ab v3 sind diese Felder verboten – die App
-  erkennt die Version über `/server/version`.
-- Nach dem Upload werden RAW+JPG gestapelt (JPG zuerst = Titelbild). Ins Album kommt je Aufnahme
-  nur eine Datei, bevorzugt das JPG.
+- 2 parallel uploads, up to 3 attempts. The backend streams with timeouts
+  `connect=30 s, write=120 s, read=300 s`; if Immich drops the connection, it answers with 502.
+- Immich ≤ v2 needs `deviceAssetId`/`deviceId`, from v3 on these fields are forbidden – the app
+  detects the version via `/server/version`.
+- After the upload, RAW+JPG are stacked (JPG first = cover). Only one file per shot goes into the
+  album, preferably the JPG.
 
-### Oberfläche
+### User interface
 
-Nur React als Laufzeitabhängigkeit. Die Dateiliste liegt außerhalb von React in kleinen Stores
-(`lib/store.js`, `useSyncExternalStore`); memoisierte Kacheln, gedrosselte Fortschrittsanzeige
-(80 ms) und `content-visibility` halten tausende Kacheln flüssig. Die Regeln aus
-`.claude/skills/vercel-react-best-practices` gelten für neuen Code.
+React is the only runtime dependency. The file list lives outside React in small stores
+(`lib/store.js`, `useSyncExternalStore`); memoized tiles, a throttled progress display (80 ms)
+and `content-visibility` keep thousands of tiles smooth. The rules from
+`.claude/skills/vercel-react-best-practices` apply to new code. The user interface texts are
+currently German.
 
-## Lokal entwickeln
+## Local development
 
 ```bash
 cd backend && pip install -r requirements-dev.txt
-IMMICH_URL=… IMMICH_API_KEY=… python -m sdu     # Port 3000
-cd web && npm install && npm run dev            # Vite leitet /app und /auth an das Backend weiter
+IMMICH_URL=… IMMICH_API_KEY=… python -m sdu     # port 3000
+cd web && npm install && npm run dev            # Vite forwards /app and /auth to the backend
 ```
 
 ## Tests
 
-| Skript | Was |
+| Script | What |
 |---|---|
-| `backend`: `python -m pytest` | Alle Endpunkte gegen ein nachgebildetes Immich, Verschlüsselung/Sitzungen kompatibel zur Node.js-Version, URL-Prüfung |
-| `web`: `npm test` | EXIF-Leser, paralleles Einlesen, Ordnersuche, Zeiträume für den Schnellabgleich |
-| `test/run-tests.sh` | Container + Playwright (**Android-/Pixel-7-Emulation**) gegen Mock-Immich (v2 und v3, nach OpenAPI-Spezifikation): Einzelbenutzer, Passwortschutz, Mehrbenutzer mit Mock-OIDC, Rückfall auf Prüfsummen |
-| `test/run-immich-test.sh` | **Echtes Immich** (Server, Postgres, Redis) mit simulierter a6000-Karte (3 Tage, RAW+JPG, Bild ohne EXIF, Video): Vorschau, Teilimport, Schnellabgleich, Stapel, Albumnamen. Braucht Python mit Pillow + piexif und ffmpeg |
-| `test/run-traefik-test.sh` | **Echtes Traefik v3** mit beiden Beispielen aus `deploy/traefik/`; prüft, dass ein langsamer Upload (> 60 s) nur mit `readTimeout: 0` durchkommt (`SKIP_E2E=1` für einen schnellen Lauf) |
-| `test/run-authentik-test.sh` | **Echtes authentik**: Provider, Gruppen, Benutzer per API; kompletter Login/Logout und Benutzereinstellungen |
+| `backend`: `python -m pytest` | All endpoints against a simulated Immich, encryption/sessions compatible with the Node.js version, URL validation |
+| `web`: `npm test` | EXIF reader, parallel reading, folder scan, time ranges for the quick check |
+| `test/run-tests.sh` | Container + Playwright (**Android/Pixel 7 emulation**) against a mock Immich (v2 and v3, following the OpenAPI spec): single user, password protection, multi-user with mock OIDC, checksum fallback |
+| `test/run-immich-test.sh` | **Real Immich** (server, Postgres, Redis) with a simulated a6000 card (3 days, RAW+JPG, picture without EXIF, video): preview, partial import, quick check, stacks, album names. Needs Python with Pillow + piexif and ffmpeg |
+| `test/run-traefik-test.sh` | **Real Traefik v3** with both examples from `deploy/traefik/`; checks that a slow upload (> 60 s) only succeeds with `readTimeout: 0` (`SKIP_E2E=1` for a quick run) |
+| `test/run-authentik-test.sh` | **Real authentik**: provider, groups, users via API; complete login/logout and user settings |
 
 ```bash
 cd test && ./run-tests.sh && ./run-immich-test.sh && ./run-authentik-test.sh   # Docker, Node 20+, Playwright
 ```
 
-Die Skripte bauen das Image einmal über `test/build-image.sh` (`SKIP_BUILD=1` nutzt ein
-vorhandenes). Hinter einem TLS-Proxy: `CA_BUNDLE=/pfad/ca.crt ./build-image.sh`.
-`SCREENSHOT=1 ./run-immich-test.sh` erneuert das Vorschau-Bild `docs/screen-preview.png` der README.
+The scripts build the image once via `test/build-image.sh` (`SKIP_BUILD=1` uses an existing
+one). Behind a TLS proxy: `CA_BUNDLE=/path/ca.crt ./build-image.sh`.
+`SCREENSHOT=1 ./run-immich-test.sh` renews the README's preview image `docs/screen-preview.png`.
 
-## Beiträge: nur über Pull Requests
+## Contributions: pull requests only
 
-- `main` ist geschützt, direkte Pushes sind gesperrt (auch für Admins).
-- Änderungen kommen über einen eigenen Branch und einen Pull Request gegen `main`; zusammengehörige
-  Commits dürfen in einem Pull Request gebündelt werden (siehe [Commits](#commits)).
-- Zusammenführen geht erst, wenn **alle Tests** grün sind und der Branch auf dem aktuellen `main`
-  aufbaut. Die Historie bleibt linear: nur „Rebase and merge“.
+- `main` is protected, direct pushes are blocked (for admins as well).
+- Changes go through a dedicated branch and a pull request against `main`; related commits may
+  be bundled in one pull request (see [Commits](#commits)).
+- Merging is only possible when **all tests** are green and the branch is based on the current
+  `main`. The history stays linear: "Rebase and merge" only.
+- All text in the repository (documentation, comments, commit messages, pull requests) is
+  written in English.
 
 ### Commits
 
-- **Klein:** Jeder Commit ist eine in sich geschlossene Änderung, nach der Build und Tests grün
-  sind. So bleibt `git bisect` möglich. Eine Aufgabe darf aus mehreren Commits bestehen.
-- **Revertierbar:** Jeder Commit lässt sich einzeln mit `git revert` zurücknehmen, ohne andere
-  Teile zu brechen. Umbauten, die mehrere Stellen berühren, werden in Schritte zerlegt, die je für
-  sich funktionieren (z. B. erst Neues einführen, dann umstellen, dann Altes entfernen).
-- **Nachricht auf Englisch, in der Vergangenheit**, mit Namensraum aus dem Pfad vorne:
-  Ordner, ggf. Unterordner und Datei bzw. Bereich ohne Endung, jeweils mit `: ` getrennt.
+- **Small:** every commit is a self-contained change after which build and tests are green. This
+  keeps `git bisect` possible. A task may consist of several commits.
+- **Revertable:** every commit can be undone on its own with `git revert` without breaking other
+  parts. Changes that touch several places are split into steps that each work on their own
+  (e.g. introduce the new code first, then switch over, then remove the old code).
+- **Message in English, past tense**, prefixed with a name scope from the path: folder,
+  subfolder if any, and file or area without extension, each separated by `: `.
 
 ```text
 web: src: lib: scan: added parallel reading of capture dates
@@ -139,99 +143,100 @@ backend: sdu: immich: fixed album lookup for empty names
 README: added setup section for Traefik
 ```
 
-  Berührt ein Commit mehrere Bereiche, steht der gemeinsame übergeordnete Ordner vorne
-  (z. B. `web: src: …`); passt keiner, gehört die Änderung meist in mehrere Commits.
+  If a commit touches several areas, their common parent folder comes first
+  (e.g. `web: src: …`); if there is none, the change usually belongs in several commits.
 
-## CI und Docker-Image
+## CI and Docker image
 
-`.github/workflows/docker.yml` führt bei jedem Push und Pull Request alle Tests aus (Unit-Tests,
-E2E mit Mock-Immich, echtem Immich, echtem authentik, Traefik) und baut danach das Image für
-`linux/amd64` und `linux/arm64`. Bei Pushes auf `main` und Tags `v*` wird es nach
-`ghcr.io/domi3006/immich-sdcard-uploader` veröffentlicht (`latest`, Versionsnummer, `sha-…`).
-Pull Requests werden nur gebaut.
+`.github/workflows/docker.yml` runs all tests on every push and pull request (unit tests, E2E with
+mock Immich, real Immich, real authentik, Traefik) and then builds the image for `linux/amd64`
+and `linux/arm64`. On pushes to `main` and tags `v*` it is published to
+`ghcr.io/domi3006/immich-sdcard-uploader` (`latest`, version number, `sha-…`). Pull requests are
+only built.
 
-Ein neues GHCR-Paket ist zunächst privat: unter *GitHub → Packages → Package settings* auf
-„Public“ stellen.
+A new GHCR package is private at first: set it to "Public" under *GitHub → Packages → Package
+settings*.
 
-## Sicherheits-Scan
+## Security scan
 
-`.github/workflows/security.yml` läuft bei jedem Pull Request, auf `main` und täglich:
+`.github/workflows/security.yml` runs on every pull request, on `main` and daily:
 
-- `pip-audit` für `backend/requirements*.txt`, `npm audit --audit-level=moderate` für `web/`
-- Trivy für das gebaute Image: bricht bei **behebbaren** HIGH/CRITICAL-Funden ab; die Zusammenfassung
-  des Laufs listet alle HIGH/CRITICAL-Funde, auch die ohne verfügbare Korrektur.
+- `pip-audit` for `backend/requirements*.txt`, `npm audit --audit-level=moderate` for `web/`
+- Trivy for the built image: fails on **fixable** HIGH/CRITICAL findings; the run summary lists
+  all HIGH/CRITICAL findings, including those without an available fix.
 
-Das Dockerfile spielt beim Bauen die Sicherheitsupdates des Debian-Basis-Images ein
-(`ARG SECURITY_UPDATES`, in CI das Tagesdatum, damit der Build-Cache den Schritt täglich erneuert;
-schlägt `apt-get update` fehl, bricht der Build ab). `pip` wird danach aus dem Image entfernt.
-`docker.yml` baut `latest` zusätzlich wöchentlich neu, `patch-release.yml` die Releases
-(siehe [Automatische Sicherheits-Patches](#automatische-sicherheits-patches)). Ohne Zugriff auf `deb.debian.org`:
-`SECURITY_UPDATES=none ./build-image.sh`.
+The Dockerfile installs the security updates of the Debian base image during the build
+(`ARG SECURITY_UPDATES`, in CI the current date, so the build cache renews the step daily; if
+`apt-get update` fails, the build fails). `pip` is removed from the image afterwards.
+`docker.yml` additionally rebuilds `latest` weekly, `patch-release.yml` the releases
+(see [Automatic security patches](#automatic-security-patches)). Without access to
+`deb.debian.org`: `SECURITY_UPDATES=none ./build-image.sh`.
 
 ## Releases
 
-Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/): `vMAJOR.MINOR.PATCH`.
-PATCH = Fehlerkorrekturen, MINOR = neue Funktionen ohne nötige Anpassungen, MAJOR = Änderungen,
-die eine Anpassung der Einrichtung erfordern (bei `0.x` jederzeit möglich).
+Version numbers follow [Semantic Versioning](https://semver.org/): `vMAJOR.MINOR.PATCH`.
+PATCH = bug fixes, MINOR = new features without required changes, MAJOR = changes that require
+an adjustment of the setup (possible at any time with `0.x`).
 
-1. Per Pull Request `version` in `web/package.json` (und `package-lock.json`) anpassen.
-2. GitHub → *Releases → Draft a new release* → neuer Tag `vX.Y.Z` auf `main`.
-3. Der Tag startet die Action; nach grünen Tests erscheinen die Images `X.Y.Z`, `X.Y` und `X`
-   (`X` erst ab 1.0; bei `0.x` entfällt es).
+1. Update `version` in `web/package.json` (and `package-lock.json`) via a pull request.
+2. GitHub → *Releases → Draft a new release* → new tag `vX.Y.Z` on `main`.
+3. The tag starts the workflow; after green tests the images `X.Y.Z`, `X.Y` and `X` appear
+   (`X` only from 1.0 on; it is skipped for `0.x`).
 
-### Automatische Sicherheits-Patches
+### Automatic security patches
 
-`.github/workflows/patch-release.yml` läuft montags:
+`.github/workflows/patch-release.yml` runs on Mondays:
 
-1. Nimmt das neueste Release `vX.Y.Z` und baut **dessen Code** neu; dabei wird
-   `.github/patch-release/security-updates.Dockerfile` an das Dockerfile angehängt (Debian-Updates,
-   pip entfernen) – so funktioniert es auch für ältere Releases.
-2. Vergleicht den Paketstand (`.github/patch-release/fingerprint.sh`) mit dem veröffentlichten Image
-   `X.Y.Z`. Ohne Änderung endet der Lauf.
-3. Sonst: Trivy-Prüfung, alle E2E-Tests des Releases mit dem neuen Image, dann Images `X.Y.(Z+1)`,
-   `X.Y` und `X`, Git-Tag und GitHub-Release mit der Liste der geänderten Pakete.
+1. Takes the newest release `vX.Y.Z` and rebuilds **its code**; for this,
+   `.github/patch-release/security-updates.Dockerfile` is appended to the Dockerfile (Debian
+   updates, removing pip) – so it works for older releases as well.
+2. Compares the package state (`.github/patch-release/fingerprint.sh`) with the published image
+   `X.Y.Z`. Without changes the run ends.
+3. Otherwise: Trivy check, all E2E tests of the release with the new image, then images
+   `X.Y.(Z+1)`, `X.Y` and `X`, a git tag and a GitHub release listing the changed packages.
 
-Hinweise:
-- Der Patch-Tag zeigt auf denselben Commit wie `vX.Y.Z`; `version` in `web/package.json` bleibt
-  daher auf `X.Y.Z` stehen (der Code ist ja unverändert).
-- Ein manuelles Release danach nimmt die nächste freie Nummer (z. B. `v1.0.2` oder `v1.1.0`).
-- Manuell starten: *Actions → Sicherheits-Patch-Release → Run workflow*, mit `dry_run` nur prüfen.
-  Pull Requests, die den Workflow ändern, laufen automatisch als Probelauf.
-- Tags und Releases legt der Workflow mit dem `GITHUB_TOKEN` an; das löst den normalen Docker-Workflow
-  bewusst nicht aus (der würde das Image ohne Sicherheits-Patch überschreiben).
+Notes:
+- The patch tag points to the same commit as `vX.Y.Z`; `version` in `web/package.json` therefore
+  stays at `X.Y.Z` (the code is unchanged after all).
+- A manual release afterwards takes the next free number (e.g. `v1.0.2` or `v1.1.0`).
+- Start manually: *Actions → Sicherheits-Patch-Release → Run workflow*, with `dry_run` to only
+  check. Pull requests that change the workflow run automatically as a dry run.
+- The workflow creates tags and releases with the `GITHUB_TOKEN`; on purpose this does not
+  trigger the regular Docker workflow (which would overwrite the image without the security
+  patch).
 
-## Sicherheit
+## Security
 
-- Login per Authorization Code Flow mit PKCE, `state` und `nonce`; ID-Token-Prüfung von `iss`,
+- Login via authorization code flow with PKCE, `state` and `nonce`; ID token checks of `iss`,
   `aud`, `exp`, `nonce`.
-- Sitzung als HMAC-signiertes, `HttpOnly`-, `SameSite=Lax`-Cookie (über HTTPS mit `Secure`).
-- Zustandsändernde Anfragen von fremden Origins werden abgelehnt.
-- API-Keys AES-256-GCM-verschlüsselt (`/data/users.json`, Rechte `600`), nie an den Browser
-  ausgeliefert. Speicherformat und Cookies sind kompatibel zur früheren Node.js-Fassung.
-- Der Container läuft als unprivilegierter Benutzer.
+- Session as an HMAC-signed `HttpOnly`, `SameSite=Lax` cookie (with `Secure` over HTTPS).
+- State-changing requests from foreign origins are rejected.
+- API keys are encrypted with AES-256-GCM (`/data/users.json`, mode `600`) and never delivered to
+  the browser. Storage format and cookies are compatible with the earlier Node.js version.
+- The container runs as an unprivileged user.
 
-## Projektstruktur
+## Project structure
 
 ```
-backend/sdu/app.py        Routen, Immich-Proxy (Upload-Streaming, Schnellabgleich), statische Dateien
-backend/sdu/auth.py       OIDC-Login und Sitzungen
-backend/sdu/store.py      Benutzereinstellungen (AES-256-GCM)
-backend/sdu/immich.py     Immich-API-Zugriff, Verbindungstest
+backend/sdu/app.py        Routes, Immich proxy (upload streaming, quick check), static files
+backend/sdu/auth.py       OIDC login and sessions
+backend/sdu/store.py      User settings (AES-256-GCM)
+backend/sdu/immich.py     Immich API access, connection test
 backend/tests/            pytest
-web/src/components/       React-Komponenten (Einstellungen, Auswahl, Tage/Kacheln, Album, Fortschritt)
-web/src/lib/controller.js Ablauf: Einlesen, Abgleich, Upload, Stapel, Alben
-web/src/lib/files.js      Dateitypen, Sony-Kartenstruktur, Ordnersuche
-web/src/lib/scan.js       Paralleles Einlesen der Aufnahmedaten (RAW+JPG nur einmal)
-web/src/lib/exif.js       EXIF-Leser (Datum, Kamera, eingebettetes Vorschaubild)
-web/src/lib/ranges.js     Zeiträume für den Schnellabgleich
-web/src/lib/thumbs.js     Vorschaubilder von der SD-Karte (lazy, max. 3 parallel)
-web/src/workers/          SHA-1 im Web Worker (Rückfall)
-deploy/traefik/           Traefik-Beispiele (Labels, dynamic-Datei, statischer Ausschnitt)
-test/                     Mock-Immich, Mock-OIDC, authentik-Setup, E2E-Tests
+web/src/components/       React components (settings, picker, days/tiles, album, progress)
+web/src/lib/controller.js Flow: reading, matching, upload, stacks, albums
+web/src/lib/files.js      File types, Sony card layout, folder scan
+web/src/lib/scan.js       Parallel reading of capture dates (RAW+JPG only once)
+web/src/lib/exif.js       EXIF reader (date, camera, embedded preview)
+web/src/lib/ranges.js     Time ranges for the quick check
+web/src/lib/thumbs.js     Thumbnails from the SD card (lazy, max. 3 in parallel)
+web/src/workers/          SHA-1 in a web worker (fallback)
+deploy/traefik/           Traefik examples (labels, dynamic file, static excerpt)
+test/                     Mock Immich, mock OIDC, authentik setup, E2E tests
 ```
 
-## Lizenzen
+## Licenses
 
-Das Projekt steht unter der [MIT-Lizenz](LICENSE). Vite schreibt beim Build die Lizenztexte der
-gebündelten Bibliotheken nach `THIRD-PARTY-LICENSES.md` (`build.license` in `web/vite.config.js`);
-das Backend liefert die Datei als `text/plain` aus.
+The project is licensed under the [MIT License](LICENSE). During the build, Vite writes the
+license texts of the bundled libraries to `THIRD-PARTY-LICENSES.md` (`build.license` in
+`web/vite.config.js`); the backend serves the file as `text/plain`.
