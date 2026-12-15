@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dominik Laton
+// SPDX-License-Identifier: MIT
 import { memo } from 'react';
 
 // Static SVG outside the component (rendering-hoist-jsx)

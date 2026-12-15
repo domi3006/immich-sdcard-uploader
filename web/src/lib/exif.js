@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dominik Laton
+// SPDX-License-Identifier: MIT
 /*
  * Minimal EXIF/TIFF reader for JPG and TIFF-based RAWs (ARW, DNG, NEF, CR2 …).
  * Reads only the beginning of the file and returns:

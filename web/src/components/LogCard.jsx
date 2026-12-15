@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dominik Laton
+// SPDX-License-Identifier: MIT
 import { log, useStore } from '../lib/store.js';
 
 export default function LogCard() {

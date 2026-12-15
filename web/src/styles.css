@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 Dominik Laton */
+/* SPDX-License-Identifier: MIT */
 :root {
   --bg: #12151b; --card: #1b1f27; --fg: #e8eaef; --muted: #9aa3b2;
   --accent: #4f8cff; --ok: #3ccf7a; --warn: #f0b429; --err: #ff5d5d; --line: #2a303b;

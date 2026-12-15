@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dominik Laton
+// SPDX-License-Identifier: MIT
 import { startTransition, useCallback, useState } from 'react';
 import {
   albumPrefix, autoAlbumName, cancelUpload, dayAlbumName, immichConfig, reset, selectAll, selectNew, selectNone, selectedDays, startUpload,

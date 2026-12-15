@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dominik Laton
+// SPDX-License-Identifier: MIT
 // node --test: walking folders (File System Access API, simulated)
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

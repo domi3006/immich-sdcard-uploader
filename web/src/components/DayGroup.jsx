@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dominik Laton
+// SPDX-License-Identifier: MIT
 import { memo, useEffect, useRef } from 'react';
 import { setSelected, shotState } from '../lib/controller.js';
 import { fmtDay, fmtSize } from '../lib/format.js';

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dominik Laton
+// SPDX-License-Identifier: MIT
 import { useCallback, useEffect, useState } from 'react';
 import { api, setAuthHandler } from './lib/api.js';
 import { loadImmichConfig } from './lib/controller.js';

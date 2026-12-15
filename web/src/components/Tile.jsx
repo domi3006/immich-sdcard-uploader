@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dominik Laton
+// SPDX-License-Identifier: MIT
 import { memo, useEffect, useRef, useState } from 'react';
 import { fmtTime } from '../lib/format.js';
 import { cachedThumb, watchThumb } from '../lib/thumbs.js';

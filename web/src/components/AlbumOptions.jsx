@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dominik Laton
+// SPDX-License-Identifier: MIT
 const MODES = [
   ['perday', 'One album per capture day'],
   ['single', 'One album for the whole selection'],

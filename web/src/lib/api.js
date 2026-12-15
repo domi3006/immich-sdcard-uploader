@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dominik Laton
+// SPDX-License-Identifier: MIT
 /** Calls to our own backend. Errors carry hints for the user interface (login / needsSettings). */
 
 export class ApiError extends Error {

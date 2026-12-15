@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dominik Laton
+// SPDX-License-Identifier: MIT
 /** SHA-1 checksums in a web worker, with a versioned localStorage cache. */
 import { Sha1 } from './sha1.js';
 

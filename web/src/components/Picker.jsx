@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dominik Laton
+// SPDX-License-Identifier: MIT
 import { useRef, useState } from 'react';
 import { accept } from '../lib/controller.js';
 import { walkDir } from '../lib/files.js';

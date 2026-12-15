@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dominik Laton
+// SPDX-License-Identifier: MIT
 /** File types, Sony card layout and reading folders. */
 
 export const GROUPS = {

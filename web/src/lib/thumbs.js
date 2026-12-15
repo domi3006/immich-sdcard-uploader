@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dominik Laton
+// SPDX-License-Identifier: MIT
 /**
  * Thumbnails for the tiles – straight from the SD card, without decoding the pictures:
  *  - Photos (JPG/ARW): the JPEG preview embedded in the EXIF data by the camera

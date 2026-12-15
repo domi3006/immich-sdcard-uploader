@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dominik Laton
+// SPDX-License-Identifier: MIT
 // node --test: time ranges for the quick check
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
