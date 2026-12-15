@@ -72,10 +72,10 @@ async function login(ctx, user) {
 
 async function uploadFiles(page, files, albumMode) {
   await page.setInputFiles('#in-files', files);
-  await page.waitForFunction(() => /Bereit zum Hochladen|schon in Immich|Fehler/.test(document.getElementById('phase').textContent), null, { timeout: 60000 });
+  await page.waitForFunction(() => /Bereit zum Hochladen|Ready to upload|schon in Immich|already in Immich|Fehler|Error/.test(document.getElementById('phase').textContent), null, { timeout: 60000 });
   if (albumMode) await page.selectOption('#album-mode', albumMode);
   await page.click('#btn-upload');
-  await page.waitForFunction(() => /Fertig|Abgebrochen/.test(document.getElementById('phase').textContent), null, { timeout: 60000 });
+  await page.waitForFunction(() => /Fertig|Abgebrochen|Done|Cancelled/.test(document.getElementById('phase').textContent), null, { timeout: 60000 });
   return page.textContent('#phase');
 }
 
@@ -86,7 +86,7 @@ async function saveSettings(page, { url, key, album }) {
   await page.click('#btn-save');
   await page.waitForFunction(() => {
     const m = document.getElementById('settings-msg');
-    return !m.hidden && /Gespeichert|fehlgeschlagen|Fehler|nicht erlaubt|ungültig|Ungültig|fehlt/i.test(m.textContent);
+    return !m.hidden && /Gespeichert|fehlgeschlagen|Fehler|nicht erlaubt|ungültig|Ungültig|fehlt|Saved|failed|Error|not allowed|invalid|missing|rejected/i.test(m.textContent);
   }, null, { timeout: 30000 });
   return page.textContent('#settings-msg');
 }
@@ -120,26 +120,26 @@ async function saveSettings(page, { url, key, album }) {
     check(await page.isHidden('#step-select'), 'Upload-Bereich gesperrt, solange nichts eingerichtet ist');
 
     let msg = await saveSettings(page, { url: 'http://immich_a:2283', key: 'falscher-key' });
-    check(/abgelehnt/.test(msg), 'falscher API-Key wird beim Speichern erkannt: ' + msg);
+    check(/abgelehnt|rejected/.test(msg), 'falscher API-Key wird beim Speichern erkannt: ' + msg);
     msg = await saveSettings(page, { url: 'http://evil.example:80', key: 'key-alice' });
-    check(/nicht erlaubt/.test(msg), 'fremder Host durch ALLOWED_IMMICH_HOSTS blockiert: ' + msg);
+    check(/nicht erlaubt|not allowed/.test(msg), 'fremder Host durch ALLOWED_IMMICH_HOSTS blockiert: ' + msg);
     msg = await saveSettings(page, { url: 'http://immich_a:2283/api/', key: 'key-alice', album: 'Alice a6000' });
-    check(/Gespeichert – Immich 3\.4\.0/.test(msg), 'gültige Einstellungen gespeichert: ' + msg);
+    check(/(Gespeichert|Saved) – Immich 3\.4\.0/.test(msg), 'gültige Einstellungen gespeichert: ' + msg);
     await page.click('#btn-settings-back');
     await page.waitForSelector('#conn.ok');
     check((await page.textContent('#conn')).includes('Immich 3.4.0'), 'Verbunden mit Alices Immich (v3)');
     const ph = await uploadFiles(page, aliceFiles);
     check((await page.inputValue('#album')).startsWith('Alice a6000-'), 'Album-Präfix aus Benutzereinstellungen: ' + (await page.inputValue('#album')));
-    check(/3 hochgeladen, 0 doppelt, 0 Fehler/.test(ph), 'Alice lädt hoch: ' + ph);
+    check(/3 (hochgeladen|uploaded), 0 (doppelt|duplicates), 0 (Fehler|errors)/.test(ph), 'Alice lädt hoch: ' + ph);
 
     // Einstellungen erneut öffnen: Key wird nicht an den Browser gegeben
     await page.click('#btn-settings');
-    check(await page.inputValue('#set-key') === '' && (await page.getAttribute('#set-key', 'placeholder')).includes('gespeichert'), 'API-Key wird nie zurück an den Browser geschickt');
+    check(await page.inputValue('#set-key') === '' && (await page.getAttribute('#set-key', 'placeholder')).match(/gespeichert|saved/), 'API-Key wird nie zurück an den Browser geschickt');
     const meJson = await page.evaluate(async () => (await fetch('app/me')).text());
     check(!meJson.includes('key-alice'), '/app/me enthält keinen API-Key');
     // Album ändern ohne Key neu einzugeben
     const m2 = await saveSettings(page, { url: 'http://immich_a:2283', key: '', album: 'Alice Neu' });
-    check(/Gespeichert/.test(m2), 'Einstellungen ändern ohne Key erneut einzugeben: ' + m2);
+    check(/Gespeichert|Saved/.test(m2), 'Einstellungen ändern ohne Key erneut einzugeben: ' + m2);
     aliceCookies = await ctx.cookies();
     await ctx.close();
   }
@@ -160,11 +160,11 @@ async function saveSettings(page, { url, key, album }) {
     const page = await login(ctx, 'bob');
     await page.waitForSelector('#view-settings:not([hidden])');
     const msg = await saveSettings(page, { url: 'http://immich_b:2283', key: 'key-bob', album: '' });
-    check(/Gespeichert – Immich 2\.4\.0/.test(msg), 'Bob speichert eigenen Server (v2): ' + msg);
+    check(/(Gespeichert|Saved) – Immich 2\.4\.0/.test(msg), 'Bob speichert eigenen Server (v2): ' + msg);
     await page.click('#btn-settings-back');
     await page.waitForSelector('#conn.ok');
     const ph = await uploadFiles(page, [...mkFiles('BOB', 2), aliceFiles[0]], 'none');
-    check(/3 hochgeladen/.test(ph), 'Bob lädt hoch (auch Alices Bild – anderer Server, daher neu): ' + ph);
+    check(/3 (hochgeladen|uploaded)/.test(ph), 'Bob lädt hoch (auch Alices Bild – anderer Server, daher neu): ' + ph);
     const b = await j(MOCK_B + '/__state');
     const a = await j(MOCK_A + '/__state');
     check(b.assets.length === 3 && a.assets.length === 3, `Dateien landen getrennt je Benutzer (A=${a.assets.length}, B=${b.assets.length})`);
@@ -182,7 +182,7 @@ async function saveSettings(page, { url, key, album }) {
     await idpLogin(page, 'carol');
     await page.waitForLoadState('networkidle');
     const txt = await page.textContent('body');
-    check(/keiner der erlaubten Gruppen/.test(txt), 'Carol (falsche Gruppe) wird abgewiesen');
+    check(/keiner der erlaubten Gruppen|none of the allowed groups/.test(txt), 'Carol (falsche Gruppe) wird abgewiesen');
     check((await ctx.cookies()).every((c) => c.name !== 'sdu_session'), 'Carol bekommt keine Sitzung');
     await ctx.close();
   }
@@ -200,7 +200,7 @@ async function saveSettings(page, { url, key, album }) {
     const cfg = await page.evaluate(async () => (await fetch('app/config')).json());
     check(cfg.albumPrefix === 'Alice Neu', 'Geänderte Einstellungen sind gespeichert (Album-Präfix)');
     await page.setInputFiles('#in-files', aliceFiles);
-    await page.waitForFunction(() => /schon in Immich|Bereit|Fehler/.test(document.getElementById('phase').textContent));
+    await page.waitForFunction(() => /schon in Immich|already in Immich|Bereit|Ready|Fehler|Error/.test(document.getElementById('phase').textContent));
     check(await page.textContent('#s-dup') === '3', 'Duplikate in Alices Immich erkannt');
     const users = dc('exec -T sd-uploader cat /data/users.json');
     check(!users.includes('key-alice') && !users.includes('key-bob') && users.includes('apiKeyEnc'), 'API-Keys liegen nur verschlüsselt in /data/users.json');
