@@ -350,18 +350,32 @@ function uploadOne(it, cfg, onProgress) {
 export const dayAlbumName = (prefix, day) => `${prefix}-${dayDots(day)}`;
 
 /**
+ * Asset-IDs für Alben: je Aufnahme nur EINE Datei. Bei RAW+JPG ist das das JPG – es ist das
+ * Titelbild des Stapels in Immich, das ARW ist über den Stapel erreichbar. Fehlt das JPG
+ * (z. B. Upload fehlgeschlagen), kommt das ARW ins Album.
+ */
+function albumIds(shots) {
+  const ids = [];
+  for (const s of shots) {
+    if (!s.selected) continue;
+    const it = s.items.find((x) => x.assetId && (x.state === 'done' || x.state === 'duplicate'));
+    if (it) ids.push(it.assetId);
+  }
+  return ids;
+}
+
+/**
  * Liefert [{name, ids}] für die ausgewählten Bilder.
  * album = {mode, name, prefix, dayNames: Map(Tag -> eigener Name; '' = kein Album für den Tag)}
  */
 function albumPlan({ mode, name, prefix, dayNames }) {
-  const uploaded = (it) => it.shot.selected && it.assetId && (it.state === 'done' || it.state === 'duplicate');
   if (mode === 'none') return [];
   if (mode === 'single') {
-    const ids = session.items.filter(uploaded).map((x) => x.assetId);
+    const ids = albumIds(session.shots);
     return name && ids.length ? [{ name, ids }] : [];
   }
   return session.days
-    .map((d) => ({ name: (dayNames?.get(d.day) ?? dayAlbumName(prefix, d.day)).trim(), ids: d.shots.flatMap((s) => s.items).filter(uploaded).map((x) => x.assetId) }))
+    .map((d) => ({ name: (dayNames?.get(d.day) ?? dayAlbumName(prefix, d.day)).trim(), ids: albumIds(d.shots) }))
     .filter((a) => a.name && a.ids.length);
 }
 

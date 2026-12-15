@@ -47,7 +47,8 @@ Technik: **React-Oberfläche** (Vite) und **Python-Backend** (Starlette/uvicorn,
   verwendet (als Kamera-Uhrzeit, sodass es in Immich richtig zwischen den übrigen Bildern einsortiert wird).
 - **RAW+JPG als Stapel in Immich**: JPG und ARW einer Aufnahme werden nach dem Upload über die
   Stack-Funktion von Immich verbunden. Das JPG ist das Titelbild, das ARW liegt im Stapel dahinter
-  (in der Zeitleiste ein Bild). Wurde nur ein ARW aufgenommen (Kamera auf „RAW“), wird es ganz normal
+  (in der Zeitleiste ein Bild). Ins Album kommt nur das JPG, das ARW bleibt über den Stapel erreichbar.
+  Wurde nur ein ARW aufgenommen (Kamera auf „RAW“), wird es ganz normal
   als einzelnes Bild hochgeladen, mit Aufnahmedatum und Vorschaubild aus der RAW-Datei.
 - **Duplikaterkennung vor dem Upload** ohne die Karte komplett zu lesen: Das Backend sucht in Immich
   (Metadaten-Suche, Zeitraum der Aufnahmen ±1 Tag) nach Dateien mit gleichem **Namen und gleicher Größe**.

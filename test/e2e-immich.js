@@ -144,7 +144,9 @@ const dayBox = (page, day) => page.locator(`.day[data-day="${day}"]`);
   check(stacks.length === 1 && pairNames === 'DSC00001.ARW+DSC00001.JPG', `JPG+ARW in Immich gestapelt, JPG als Titelbild (${pairNames})`);
   let al = await albums();
   const a1 = al.find((a) => a.albumName === 'a6000-2025.07.14-2025.07.15');
-  check(a1 && a1.assetCount === 5, `Album „a6000-2025.07.14-2025.07.15“ mit 5 Dateien (${a1 && a1.assetCount})`);
+  check(a1 && a1.assetCount === 4, `Album „a6000-2025.07.14-2025.07.15“ mit 4 Aufnahmen (RAW+JPG nur als JPG) (${a1 && a1.assetCount})`);
+  const a1Names = a1 ? (await immich('POST', '/search/metadata', { albumIds: [a1.id], size: 100 })).assets.items.map((x) => x.originalFileName).sort() : [];
+  check(a1Names.includes('DSC00001.JPG') && !a1Names.includes('DSC00001.ARW'), `Im Album nur das JPG des Stapels, nicht das ARW (${a1Names.join(', ')})`);
 
   // ---------------------------------------------------------- 2. Gleiche Karte: „Nur neue“ + Album pro Tag
   // Immich liest Dateigröße/EXIF nach dem Upload im Hintergrund; erst danach findet der Schnellabgleich die Dateien
@@ -212,7 +214,7 @@ const dayBox = (page, day) => page.locator(`.day[data-day="${day}"]`);
   await waitPhase(page, /Fertig|Abgebrochen/);
   al = await albums();
   const a3 = al.find((a) => a.albumName === 'Urlaub Ostsee');
-  check(a3 && a3.assetCount === 3, `Eigener Albumname „Urlaub Ostsee“ mit den 3 Dateien von Tag 1 (${a3 && a3.assetCount})`);
+  check(a3 && a3.assetCount === 2, `Eigener Albumname „Urlaub Ostsee“ mit den 2 Aufnahmen von Tag 1 (${a3 && a3.assetCount})`);
   check((await allAssets()).length === 8, 'Keine doppelten Uploads in Immich');
   check((await allAssets(KEYS.bob)).length === 0, 'Bobs Immich-Konto ist unberührt');
 

@@ -128,8 +128,11 @@ async function waitPhase(page, re, timeout = 120000) {
       `RAW+JPG-Paare in Immich gestapelt, JPG als Titelbild: ${stackNames.join(', ')}`);
     const albumNames = st.albums.map((a) => a.albumName).sort();
     const total = st.albums.reduce((n, a) => n + a.assetIds.length, 0);
-    check(JSON.stringify(albumNames) === JSON.stringify([...dayAlbums].sort()) && total === 5,
-      `Ein Album pro Tag angelegt (${albumNames.join(', ')}), zusammen 5 Assets`);
+    const inAlbums = st.albums.flatMap((a) => a.assetIds.map((id) => byId[id])).sort();
+    check(JSON.stringify(albumNames) === JSON.stringify([...dayAlbums].sort()) && total === 3,
+      `Ein Album pro Tag angelegt (${albumNames.join(', ')}), zusammen 3 Aufnahmen`);
+    check(JSON.stringify(inAlbums) === JSON.stringify(['DSC00001.JPG', 'DSC00002.JPG', 'DSC00003.JPG']),
+      `RAW+JPG: nur das JPG (Titelbild des Stapels) im Album: ${inAlbums.join(', ')}`);
     await ctx.close();
   }
 
