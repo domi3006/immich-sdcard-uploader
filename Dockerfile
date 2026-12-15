@@ -1,4 +1,6 @@
 # syntax=docker/dockerfile:1
+# SPDX-FileCopyrightText: 2026 Dominik Laton
+# SPDX-License-Identifier: MIT
 # ---------- 1. build the React user interface ----------
 FROM --platform=$BUILDPLATFORM node:22-alpine AS web
 WORKDIR /web
