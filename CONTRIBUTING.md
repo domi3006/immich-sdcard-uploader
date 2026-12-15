@@ -117,10 +117,30 @@ vorhandenes). Hinter einem TLS-Proxy: `CA_BUNDLE=/pfad/ca.crt ./build-image.sh`.
 ## Beiträge: nur über Pull Requests
 
 - `main` ist geschützt, direkte Pushes sind gesperrt (auch für Admins).
-- Änderungen kommen über einen eigenen Branch und einen Pull Request gegen `main`, eine Aufgabe je
-  Commit; zusammengehörige Commits dürfen in einem Pull Request gebündelt werden.
+- Änderungen kommen über einen eigenen Branch und einen Pull Request gegen `main`; zusammengehörige
+  Commits dürfen in einem Pull Request gebündelt werden (siehe [Commits](#commits)).
 - Zusammenführen geht erst, wenn **alle Tests** grün sind und der Branch auf dem aktuellen `main`
   aufbaut. Die Historie bleibt linear: nur „Rebase and merge“.
+
+### Commits
+
+- **Klein:** Jeder Commit ist eine in sich geschlossene Änderung, nach der Build und Tests grün
+  sind. So bleibt `git bisect` möglich. Eine Aufgabe darf aus mehreren Commits bestehen.
+- **Revertierbar:** Jeder Commit lässt sich einzeln mit `git revert` zurücknehmen, ohne andere
+  Teile zu brechen. Umbauten, die mehrere Stellen berühren, werden in Schritte zerlegt, die je für
+  sich funktionieren (z. B. erst Neues einführen, dann umstellen, dann Altes entfernen).
+- **Nachricht auf Englisch, in der Vergangenheit**, mit Namensraum aus dem Pfad vorne:
+  Ordner, ggf. Unterordner und Datei bzw. Bereich ohne Endung, jeweils mit `: ` getrennt.
+
+```text
+web: src: lib: scan: added parallel reading of capture dates
+backend: sdu: immich: fixed album lookup for empty names
+.github: workflows: docker: added weekly rebuild
+README: added setup section for Traefik
+```
+
+  Berührt ein Commit mehrere Bereiche, steht der gemeinsame übergeordnete Ordner vorne
+  (z. B. `web: src: …`); passt keiner, gehört die Änderung meist in mehrere Commits.
 
 ## CI und Docker-Image
 
