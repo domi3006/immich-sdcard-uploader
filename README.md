@@ -1,5 +1,8 @@
 # SD-Karte → Immich
 
+[![Tests und Docker-Image](https://github.com/domi3006/immich-sdcard-uploader/actions/workflows/docker.yml/badge.svg)](https://github.com/domi3006/immich-sdcard-uploader/actions/workflows/docker.yml)
+[![Sicherheits-Scan](https://github.com/domi3006/immich-sdcard-uploader/actions/workflows/security.yml/badge.svg)](https://github.com/domi3006/immich-sdcard-uploader/actions/workflows/security.yml)
+
 Fotos und Videos von der Kamera-SD-Karte direkt **mit dem Android-Handy** in **Immich** hochladen –
 ohne App, ohne Computer. Du steckst die Karte mit einem kleinen Kartenleser ans Handy, öffnest
 eine Webseite in Chrome, wählst aus und tippst auf „Hochladen“. Entwickelt für die **Sony α6000**,
@@ -227,6 +230,9 @@ ihren API-Schlüssel neu eingeben. Bei Updates bleiben die Daten erhalten.
 - API-Schlüssel verschlüsselt gespeichert, nie an den Browser zurückgegeben.
 - Mit `ALLOWED_IMMICH_HOSTS` legst du fest, welche Immich-Server eingetragen werden dürfen.
 - Der Container läuft ohne Administratorrechte.
+- **Täglicher Sicherheits-Scan** auf bekannte Schwachstellen (CVEs) in allen Abhängigkeiten und im
+  Docker-Image – das Ergebnis zeigt das Abzeichen „Sicherheits-Scan“ oben. Das `latest`-Image wird
+  wöchentlich mit den aktuellen Sicherheitsupdates neu gebaut.
 
 Details: [CONTRIBUTING.md → Sicherheit](CONTRIBUTING.md#sicherheit).
 
