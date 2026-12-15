@@ -9,15 +9,31 @@ funktioniert aber auch mit anderen Kameras.
 > **Claude** (KI-Assistent von Anthropic) in Claude Code: Dominik hat die Anforderungen und Ideen
 > eingebracht und die Richtung vorgegeben, Claude hat den Code geschrieben und getestet.
 
-**Inhalt**
-
-- [Teil 1 – Nutzung am Handy](#teil-1--nutzung-am-handy): für alle, die Fotos hochladen
-- [Teil 2 – Einrichtung auf dem Server](#teil-2--einrichtung-auf-dem-server): für die Person, die Immich betreibt
-- [Mitmachen](CONTRIBUTING.md): Technik, Tests und Mitarbeit am Code
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <h3>📱 Fotos hochladen</h3>
+      Für alle, die mit dem Handy Fotos von der SD-Karte in Immich laden.<br><br>
+      <a href="#nutzung"><b>→ Nutzung am Handy</b></a>
+    </td>
+    <td align="center" width="33%">
+      <h3>🖥️ Server einrichten</h3>
+      Für die Person, die Immich betreibt und den Uploader installiert.<br><br>
+      <a href="#einrichtung"><b>→ Einrichtung auf dem Server</b></a>
+    </td>
+    <td align="center" width="33%">
+      <h3>🛠️ Mitentwickeln</h3>
+      Aufbau der App, Tests und Mitarbeit am Code.<br><br>
+      <a href="CONTRIBUTING.md"><b>→ CONTRIBUTING.md</b></a>
+    </td>
+  </tr>
+</table>
 
 ---
 
-# Teil 1 – Nutzung am Handy
+<a id="nutzung"></a>
+
+# 📱 Teil 1 – Nutzung am Handy
 
 ## Was die App kann
 
@@ -80,7 +96,9 @@ Die Einstellungen erreichst du später jederzeit über ⚙️.
 
 ---
 
-# Teil 2 – Einrichtung auf dem Server
+<a id="einrichtung"></a>
+
+# 🖥️ Teil 2 – Einrichtung auf dem Server
 
 Der Uploader läuft als **Docker-Container** neben Immich. Jeder Benutzer trägt in der App seinen
 eigenen Immich-Server und API-Schlüssel ein; die Schlüssel werden verschlüsselt auf dem Server
@@ -214,7 +232,7 @@ Details: [CONTRIBUTING.md → Sicherheit](CONTRIBUTING.md#sicherheit).
 
 ---
 
-## Mitmachen
+## 🛠️ Mitmachen
 
 Aufbau der App, lokales Starten, Tests und wie Änderungen ins Projekt kommen:
 **[CONTRIBUTING.md](CONTRIBUTING.md)**.
