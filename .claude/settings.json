@@ -1,0 +1,10 @@
+{
+  "extraKnownMarketplaces": {
+    "domi3006-skills": {
+      "source": { "source": "github", "repo": "domi3006/claude-skills" }
+    }
+  },
+  "enabledPlugins": {
+    "git-workflow@domi3006-skills": true
+  }
+}
