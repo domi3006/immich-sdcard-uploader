@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Dominik Laton
+# SPDX-License-Identifier: MIT
 # Builds the uploader image once for all test runs (tag: sd-uploader:test).
 # Behind a TLS proxy: CA_BUNDLE=/path/to/ca.crt ./build-image.sh
 set -euo pipefail

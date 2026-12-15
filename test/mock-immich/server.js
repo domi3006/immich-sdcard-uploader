@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dominik Laton
+// SPDX-License-Identifier: MIT
 'use strict';
 /**
  * Mock Immich for tests. Imitates the endpoints in use according to the official

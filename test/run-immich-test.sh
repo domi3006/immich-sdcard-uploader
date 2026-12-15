@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Dominik Laton
+# SPDX-License-Identifier: MIT
 # Integration test against a REAL Immich (+ mock OIDC). Requires Docker, Node + Playwright, Python with Pillow + piexif, ffmpeg.
 set -euo pipefail
 cd "$(dirname "$0")"

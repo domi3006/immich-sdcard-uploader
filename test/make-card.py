@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Dominik Laton
+# SPDX-License-Identifier: MIT
 """Creates a simulated Sony a6000 SD card with real JPEGs/EXIF for integration tests.
 
 Usage: make-card.py TARGET_DIR   (time zone via TZ, e.g. TZ=Europe/Berlin)

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dominik Laton
+// SPDX-License-Identifier: MIT
 'use strict';
 /*
  * Sets up a fresh, real Immich: admin (alice) + second user (bob),

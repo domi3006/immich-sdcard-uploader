@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dominik Laton
+// SPDX-License-Identifier: MIT
 'use strict';
 /*
  * End-to-end test: Android Chrome (Pixel 7 emulation) against the uploader container + mock Immich.

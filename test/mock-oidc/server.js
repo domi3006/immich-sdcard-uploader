@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dominik Laton
+// SPDX-License-Identifier: MIT
 'use strict';
 /**
  * Minimal OIDC provider for tests (authorization code + PKCE), behaves like authentik:
