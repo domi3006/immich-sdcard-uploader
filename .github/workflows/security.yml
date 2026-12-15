@@ -1,8 +1,8 @@
 name: Sicherheits-Scan
 
-# Sucht bekannte Schwachstellen (CVEs) in den Python- und JavaScript-Abhängigkeiten und im
-# fertigen Docker-Image. Läuft bei jedem Pull Request, auf main und täglich – so fallen auch
-# CVEs auf, die erst nach dem letzten Code-Stand veröffentlicht wurden.
+# Looks for known vulnerabilities (CVEs) in the Python and JavaScript dependencies and in the
+# final Docker image. Runs on every pull request, on main and daily – so CVEs published after
+# the last code change are noticed too.
 on:
   push:
     branches: [main]
@@ -29,28 +29,28 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Python-Abhängigkeiten (pip-audit)
+      - name: Python dependencies (pip-audit)
         run: |
           pip install pip-audit==2.10.1
           pip-audit -r backend/requirements.txt -r backend/requirements-dev.txt
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: JavaScript-Abhängigkeiten (npm audit)
+      - name: JavaScript dependencies (npm audit)
         working-directory: web
         run: npm audit --audit-level=moderate
-      - name: Image bauen
+      - name: Build the image
         run: docker build --build-arg SECURITY_UPDATES=$(date +%F) -t sd-uploader:scan .
-      - name: Image prüfen (Trivy, nur behebbare HIGH/CRITICAL brechen ab)
+      - name: Check the image (Trivy, only fixable HIGH/CRITICAL fail)
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
             ghcr.io/aquasecurity/trivy:0.77.0 image --scanners vuln \
             --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 sd-uploader:scan
-      - name: Bericht (alle Funde inkl. ohne verfügbare Korrektur)
+      - name: Report (all findings incl. those without an available fix)
         if: always()
         run: |
           {
-            echo '## Trivy: Schwachstellen im Image'
+            echo '## Trivy: vulnerabilities in the image'
             echo '```'
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
               ghcr.io/aquasecurity/trivy:0.77.0 image --scanners vuln -q \
