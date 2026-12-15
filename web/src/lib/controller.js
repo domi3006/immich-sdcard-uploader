@@ -1,6 +1,6 @@
 /**
- * Ablaufsteuerung ohne React: Karte einlesen, Prüfsummen abgleichen, hochladen, Alben befüllen.
- * Die Oberfläche liest den Zustand über die Stores in store.js.
+ * Flow control without React: read the card, match with Immich, upload, fill albums.
+ * The user interface reads the state through the stores in store.js.
  */
 import { api, postJson } from './api.js';
 import { readMeta } from './exif.js';
@@ -19,15 +19,15 @@ const MAX_RETRIES = 3;
 const CHECK_BATCH = 100;
 const BIG_FILE = 50e6;
 
-/** Antwort von app/config (Immich-Version, Album-Präfix …). */
+/** Response of app/config (Immich version, album prefix …). */
 export const immichConfig = createStore(null);
 
 let cancelled = false;
-let analysisRun = null; // laufende Analyse (Promise) oder null
-let quickCheckOk = true; // Schnellabgleich (Name + Größe) möglich? Sonst Prüfsummen wie bisher
+let analysisRun = null; // running analysis (promise) or null
+let quickCheckOk = true; // quick check (name + size) possible? Otherwise checksums as before
 const activeXhrs = new Set();
 
-// ------------------------------------------------------------------ Hilfen
+// ------------------------------------------------------------------ Helpers
 const isTodo = (x) => x.state === 'pending' || x.state === 'error';
 
 export function shotState(s) {
@@ -55,7 +55,7 @@ export function cameraName() {
   return sony ? `a${sony[1].toLowerCase()}` : m.replace(/\s+/g, '-');
 }
 
-export const albumPrefix = (cfg) => (cfg?.albumPrefix || cameraName() || 'kamera').trim();
+export const albumPrefix = (cfg) => (cfg?.albumPrefix || cameraName() || 'camera').trim();
 
 export function selectedDays() {
   return session.days.filter((d) => d.shots.some((s) => s.selected)).map((d) => d.day);
@@ -67,8 +67,8 @@ export function autoAlbumName(prefix) {
   return ds.length === 1 ? `${prefix}-${dayDots(ds[0])}` : `${prefix}-${dayDots(ds[0])}-${dayDots(ds[ds.length - 1])}`;
 }
 
-// ------------------------------------------------------------------ Einlesen
-/** Verwirft die aktuelle Auswahl. picked = true: neue Auswahl folgt sofort (Übersicht bleibt offen). */
+// ------------------------------------------------------------------ Reading
+/** Discards the current selection. picked = true: a new selection follows right away (the overview stays open). */
 export function reset(picked = false) {
   if (busy.get()) return;
   resetThumbs();
@@ -79,11 +79,11 @@ export function reset(picked = false) {
   session.shots = [];
   session.days = [];
   session.dayOf = new Map();
-  if (!picked) setPhase('Bereit', 0, 1);
+  if (!picked) setPhase('Ready', 0, 1);
   sessionChanged();
 }
 
-/** Übernimmt gefundene Dateien [{file, path}] als neue Auswahl. */
+/** Takes the found files [{file, path}] as the new selection. */
 export async function accept(found, groups = { photo: true, raw: true, video: true }, { scanMs = 0 } = {}) {
   reset(true);
   clearLog();
@@ -93,7 +93,7 @@ export async function accept(found, groups = { photo: true, raw: true, video: tr
   let ignored = 0;
   for (const f of found) {
     const clip = videoThumbClip(f.path);
-    if (clip) { videoThumbs.set(clip, f.file); continue; } // Sony-Videovorschau: nur zur Anzeige
+    if (clip) { videoThumbs.set(clip, f.file); continue; } // Sony video preview: display only
     const g = groupOf(f.file.name);
     if (!g || !groups[g] || pathSkipped(f.path) || f.file.size === 0) { ignored++; continue; }
     const key = `${f.path}|${f.file.size}`;
@@ -106,27 +106,27 @@ export async function accept(found, groups = { photo: true, raw: true, video: tr
   }
   session.items = items;
   sessionChanged();
-  if (scanMs) logLine(`${found.length} Datei(en) in ${(scanMs / 1000).toFixed(1)} s gefunden.`);
-  if (ignored) logLine(`${ignored} Datei(en) ignoriert (anderer Typ / Vorschaubild / leer).`);
-  if (analysisRun) await analysisRun; // alte Analyse bricht wegen neuer Generation ab
+  if (scanMs) logLine(`${found.length} file(s) found in ${(scanMs / 1000).toFixed(1)} s.`);
+  if (ignored) logLine(`${ignored} file(s) ignored (other type / preview image / empty).`);
+  if (analysisRun) await analysisRun; // the old analysis stops because of the new generation
   if (!items.length) {
-    setPhase('Keine passenden Dateien gefunden.', 0, 1);
+    setPhase('No matching files found.', 0, 1);
     return;
   }
   const myGen = session.gen;
   busy.set(true);
   const t0 = performance.now();
   try {
-    setPhase(`Aufnahmedaten lesen … 0/${items.length}`, 0, items.length);
+    setPhase(`Reading capture dates … 0/${items.length}`, 0, items.length);
     const { noExif, reads } = await readAllMeta(items, {
       readMeta,
       shouldStop: () => myGen !== session.gen,
-      onProgress: (done, total) => setPhase(`Aufnahmedaten lesen … ${done}/${total}`, done, total),
+      onProgress: (done, total) => setPhase(`Reading capture dates … ${done}/${total}`, done, total),
     });
     if (myGen === session.gen) {
       const sec = ((performance.now() - t0) / 1000).toFixed(1);
-      logLine(`Aufnahmedaten in ${sec} s gelesen (${reads} von ${items.length} Dateien geöffnet).`);
-      if (noExif) logLine(`${noExif} Bild(er) ohne EXIF-Aufnahmedatum – es wird das Dateidatum verwendet.`, 'warn');
+      logLine(`Capture dates read in ${sec} s (${reads} of ${items.length} files opened).`);
+      if (noExif) logLine(`${noExif} picture(s) without EXIF capture date – the file date is used.`, 'warn');
     }
   } finally { busy.set(false); }
   if (myGen !== session.gen) return;
@@ -137,7 +137,7 @@ export async function accept(found, groups = { photo: true, raw: true, video: tr
 
 const photoFirst = (a, b) => (a.group === 'photo' ? -1 : 1) - (b.group === 'photo' ? -1 : 1);
 
-/** RAW+JPG mit gleichem Namen im gleichen Ordner bilden eine „Aufnahme“. */
+/** RAW+JPG with the same name in the same folder form one “shot”. */
 function buildShots() {
   const map = new Map();
   for (const it of session.items) {
@@ -149,7 +149,7 @@ function buildShots() {
   }
   const shots = [...map.values()];
   for (const s of shots) {
-    const withExif = s.items.find((x) => !x.dateFromFile); // Datum der Aufnahme: EXIF bevorzugt
+    const withExif = s.items.find((x) => !x.dateFromFile); // date of the shot: EXIF preferred
     s.date = (withExif || s.items[0]).date;
     s.dateFromFile = !withExif;
     s.day = dayKey(s.date);
@@ -167,11 +167,11 @@ function buildShots() {
   session.shots = shots;
   session.days = [...dayOf.values()];
   session.dayOf = dayOf;
-  // Reihenfolge für Prüfsummen/Upload: chronologisch
+  // order for checksums/upload: chronological
   session.items = shots.flatMap((s) => s.items);
 }
 
-// ------------------------------------------------------------------ Auswahl
+// ------------------------------------------------------------------ Selection
 export function setSelected(shotsToChange, value) {
   const touched = [];
   for (const s of shotsToChange) {
@@ -188,7 +188,7 @@ export const selectAll = () => setSelected(session.shots, true);
 export const selectNone = () => setSelected(session.shots, false);
 export const selectNew = () => setSelected(session.shots, (s) => shotState(s) !== 'dup');
 
-// ------------------------------------------------------------------ Prüfsummen & Abgleich
+// ------------------------------------------------------------------ Checksums & matching
 async function checkBatch(batch, indexOf) {
   const res = await postJson('app/check', {
     assets: batch.map((it) => ({ id: String(indexOf.get(it)), checksum: it.checksum })),
@@ -200,7 +200,7 @@ async function checkBatch(batch, indexOf) {
     if (r.action === 'reject') {
       it.state = 'duplicate';
       it.assetId = r.assetId;
-      if (r.isTrashed) logLine(`${it.file.name}: liegt im Immich-Papierkorb`, 'warn');
+      if (r.isTrashed) logLine(`${it.file.name}: is in the Immich trash`, 'warn');
     }
   }
   for (const it of batch) it.checked = true;
@@ -216,18 +216,18 @@ function updateIdlePhase() {
     sel++;
     if (isTodo(x)) todo++;
   }
-  if (!sel) setPhase('Nichts ausgewählt', 0, 1);
-  else setPhase(todo ? 'Bereit zum Hochladen' : 'Alles schon in Immich ✓', 1, 1);
+  if (!sel) setPhase('Nothing selected', 0, 1);
+  else setPhase(todo ? 'Ready to upload' : 'Everything already in Immich ✓', 1, 1);
 }
 
 /**
- * Schnellabgleich: fragt Immich nach Assets mit gleichem Dateinamen und gleicher Größe im
- * Zeitraum der Aufnahmen. Die Dateien müssen dafür NICHT gelesen werden. Nicht gefundene
- * Dateien gelten als neu – hat Immich sie doch schon (z. B. umbenannt), meldet der Upload
- * sie als Duplikat. Liefert false, wenn der Schnellabgleich nicht verfügbar ist.
+ * Quick check: asks Immich for assets with the same file name and size within the time range
+ * of the shots. The files do NOT have to be read for this. Files not found count as new – if
+ * Immich has them after all (e.g. renamed), the upload reports them as duplicates. Returns
+ * false if the quick check is not available.
  */
 async function quickCheck(todo, indexOf, myGen) {
-  setPhase(`Abgleich mit Immich (Dateiname + Größe) … ${todo.length} Dateien`, 0, 1);
+  setPhase(`Matching with Immich (file name + size) … ${todo.length} files`, 0, 1);
   let res;
   try {
     res = await postJson('app/known', {
@@ -237,10 +237,10 @@ async function quickCheck(todo, indexOf, myGen) {
   } catch (e) {
     if (e.login || e.needsSettings) throw e;
     quickCheckOk = false;
-    logLine(`Schnellabgleich nicht möglich (${e.message}) – Prüfsummen werden berechnet.`, 'warn');
+    logLine(`Quick check not possible (${e.message}) – computing checksums.`, 'warn');
     return false;
   }
-  if (myGen !== session.gen) return true; // inzwischen neue Auswahl – Ergebnis verwerfen
+  if (myGen !== session.gen) return true; // new selection in the meantime – discard the result
   const results = res.results || [];
   let trashed = 0;
   for (const r of results) {
@@ -248,24 +248,24 @@ async function quickCheck(todo, indexOf, myGen) {
     if (!it) continue;
     it.state = 'duplicate';
     it.assetId = r.assetId;
-    if (r.isTrashed) { trashed++; logLine(`${it.file.name}: liegt im Immich-Papierkorb`, 'warn'); }
+    if (r.isTrashed) { trashed++; logLine(`${it.file.name}: is in the Immich trash`, 'warn'); }
   }
   for (const it of todo) it.checked = true;
-  if (res.complete === false) logLine('Sehr viele Assets im Zeitraum – nicht alle verglichen; Duplikate erkennt Immich beim Upload.', 'warn');
-  logLine(`Abgleich: ${results.length} von ${todo.length} Dateien schon in Immich${trashed ? ` (${trashed} im Papierkorb)` : ''}.`);
+  if (res.complete === false) logLine('Very many assets in the time range – not all compared; Immich detects duplicates on upload.', 'warn');
+  logLine(`Matching: ${results.length} of ${todo.length} files already in Immich${trashed ? ` (${trashed} in the trash)` : ''}.`);
   sessionChanged(new Set(todo.map((x) => x.shot)));
   return true;
 }
 
 /**
- * Gleicht die AUSGEWÄHLTEN Dateien mit Immich ab (im Hintergrund): zuerst per Schnellabgleich,
- * nur wenn der nicht verfügbar ist über Prüfsummen (dafür muss jede Datei komplett gelesen werden).
+ * Matches the SELECTED files with Immich (in the background): first with the quick check,
+ * only if that is not available with checksums (which requires reading every file completely).
  */
 export function analyze() {
   if (analysisRun) return analysisRun;
   const myGen = session.gen;
-  // Erst nach der Zuweisung starten: sonst könnte ein sofort fertiger Durchlauf
-  // `analysisRun = null` setzen, bevor `analysisRun` überhaupt zugewiesen ist.
+  // Only start after the assignment: otherwise a run that finishes immediately could set
+  // `analysisRun = null` before `analysisRun` has been assigned at all.
   analysisRun = Promise.resolve().then(async () => {
     analyzing.set(true);
     try {
@@ -274,19 +274,19 @@ export function analyze() {
         const todo = session.items.filter((x) => x.shot.selected && !x.checked);
         if (!todo.length) break;
         if (quickCheckOk && await quickCheck(todo, indexOf, myGen)) {
-          if (cancelled || myGen !== session.gen) throw new Error('Abgebrochen');
+          if (cancelled || myGen !== session.gen) throw new Error('Cancelled');
           continue;
         }
         const total = todo.length;
         let batch = [];
         for (let i = 0; i < total; i++) {
-          if (cancelled || myGen !== session.gen) throw new Error('Abgebrochen');
+          if (cancelled || myGen !== session.gen) throw new Error('Cancelled');
           const it = todo[i];
-          if (!it.shot.selected) continue; // inzwischen abgewählt
-          setPhase(`Abgleich mit Immich … ${i + 1}/${total}`, i, total);
+          if (!it.shot.selected) continue; // deselected in the meantime
+          setPhase(`Matching with Immich … ${i + 1}/${total}`, i, total);
           setCurrent(it.path);
           if (!it.checksum) it.checksum = await checksum(it.file);
-          if (myGen !== session.gen) throw new Error('Abgebrochen');
+          if (myGen !== session.gen) throw new Error('Cancelled');
           batch.push(it);
           if (batch.length >= CHECK_BATCH || it.file.size > BIG_FILE) { await checkBatch(batch, indexOf); batch = []; }
         }
@@ -295,9 +295,9 @@ export function analyze() {
       setCurrent('');
     } catch (e) {
       if (myGen !== session.gen || cancelled) return;
-      setPhase(`Fehler: ${e.message}`, 0, 1);
-      logLine(`Abgleich fehlgeschlagen: ${e.message}`, 'err');
-      analysisRun = false; // Fehlerphase stehen lassen
+      setPhase(`Error: ${e.message}`, 0, 1);
+      logLine(`Matching failed: ${e.message}`, 'err');
+      analysisRun = false; // keep the error phase
     } finally {
       const failed = analysisRun === false;
       analysisRun = null;
@@ -313,8 +313,8 @@ function uploadOne(it, cfg, onProgress) {
   return new Promise((resolve, reject) => {
     const f = it.file;
     const fd = new FormData();
-    // Dateidatum als Kamera-Uhrzeit. Immich nimmt es, wenn das Bild kein EXIF-Datum hat;
-    // vorhandene EXIF-Daten haben in Immich immer Vorrang.
+    // File date as camera time. Immich uses it if the picture has no EXIF date;
+    // existing EXIF data always takes precedence in Immich.
     const ts = floatingIso(new Date(f.lastModified || Date.now()));
     if (cfg?.legacyFields) {
       fd.append('deviceAssetId', `${f.name}-${f.size}-${f.lastModified}`.replace(/\s+/g, ''));
@@ -332,7 +332,7 @@ function uploadOne(it, cfg, onProgress) {
     xhr.onload = () => {
       activeXhrs.delete(xhr);
       let json = null;
-      try { json = JSON.parse(xhr.responseText); } catch { /* kein JSON */ }
+      try { json = JSON.parse(xhr.responseText); } catch { /* not JSON */ }
       if (xhr.status === 200 || xhr.status === 201) resolve(json || {});
       else {
         const err = new Error(json?.message || json?.error || `HTTP ${xhr.status}`);
@@ -340,19 +340,19 @@ function uploadOne(it, cfg, onProgress) {
         reject(err);
       }
     };
-    xhr.onerror = () => { activeXhrs.delete(xhr); reject(new Error('Netzwerkfehler')); };
-    xhr.onabort = () => { activeXhrs.delete(xhr); reject(new Error('Abgebrochen')); };
+    xhr.onerror = () => { activeXhrs.delete(xhr); reject(new Error('Network error')); };
+    xhr.onabort = () => { activeXhrs.delete(xhr); reject(new Error('Cancelled')); };
     xhr.send(fd);
   });
 }
 
-/** Automatischer Albumname eines Aufnahmetags. */
+/** Automatic album name of a capture day. */
 export const dayAlbumName = (prefix, day) => `${prefix}-${dayDots(day)}`;
 
 /**
- * Asset-IDs für Alben: je Aufnahme nur EINE Datei. Bei RAW+JPG ist das das JPG – es ist das
- * Titelbild des Stapels in Immich, das ARW ist über den Stapel erreichbar. Fehlt das JPG
- * (z. B. Upload fehlgeschlagen), kommt das ARW ins Album.
+ * Asset IDs for albums: only ONE file per shot. For RAW+JPG that is the JPG – it is the cover
+ * of the stack in Immich, the ARW is reachable through the stack. If the JPG is missing
+ * (e.g. upload failed), the ARW goes into the album.
  */
 function albumIds(shots) {
   const ids = [];
@@ -365,8 +365,8 @@ function albumIds(shots) {
 }
 
 /**
- * Liefert [{name, ids}] für die ausgewählten Bilder.
- * album = {mode, name, prefix, dayNames: Map(Tag -> eigener Name; '' = kein Album für den Tag)}
+ * Returns [{name, ids}] for the selected pictures.
+ * album = {mode, name, prefix, dayNames: Map(day -> custom name; '' = no album for the day)}
  */
 function albumPlan({ mode, name, prefix, dayNames }) {
   if (mode === 'none') return [];
@@ -380,8 +380,8 @@ function albumPlan({ mode, name, prefix, dayNames }) {
 }
 
 /**
- * RAW+JPG derselben Aufnahme in Immich stapeln (Titelbild: JPG). Nur Aufnahmen, von denen in
- * diesem Durchlauf etwas hochgeladen wurde – bereits vorhandene Stapel bleiben unangetastet.
+ * Stack RAW+JPG of the same shot in Immich (cover: JPG). Only shots of which something was
+ * uploaded in this run – existing stacks stay untouched.
  */
 async function stackPairs(uploadedNow) {
   const shots = new Set();
@@ -389,30 +389,30 @@ async function stackPairs(uploadedNow) {
   let stacked = 0;
   for (const s of shots) {
     if (cancelled) return;
-    if (!s.items.every((x) => x.assetId)) continue; // ein Teil ist fehlgeschlagen
-    setPhase(`Stapeln … ${stacked + 1}/${shots.size}`);
+    if (!s.items.every((x) => x.assetId)) continue; // one part failed
+    setPhase(`Stacking … ${stacked + 1}/${shots.size}`);
     try {
       await postJson('app/stack', { assetIds: s.items.map((x) => x.assetId) });
       stacked++;
     } catch (e) {
-      logLine(`Stapel ${s.title}: ${e.message}`, 'warn');
-      if (e.status === 502 && /Recht/.test(e.message)) return; // fehlendes Recht: nicht für jedes Paar wiederholen
+      logLine(`Stack ${s.title}: ${e.message}`, 'warn');
+      if (e.status === 502 && /Recht|permission/.test(e.message)) return; // missing permission: do not repeat for every pair
     }
   }
-  if (stacked) logLine(`${stacked} RAW+JPG-Paar${stacked === 1 ? '' : 'e'} in Immich gestapelt`, 'ok');
+  if (stacked) logLine(`${stacked} RAW+JPG pair${stacked === 1 ? '' : 's'} stacked in Immich`, 'ok');
 }
 
 let wakeLock = null;
 async function requestWakeLock() {
-  try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch { /* egal */ }
+  try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch { /* ignore */ }
 }
 function releaseWakeLock() {
-  try { wakeLock?.release(); } catch { /* egal */ }
+  try { wakeLock?.release(); } catch { /* ignore */ }
   wakeLock = null;
 }
 export { requestWakeLock };
 
-/** Startet den Upload. album = {mode, name, prefix}. Liefert die Anzahl Fehler. */
+/** Starts the upload. album = {mode, name, prefix}. Returns the number of errors. */
 export async function startUpload(album) {
   if (busy.get()) return 0;
   busy.set(true);
@@ -422,7 +422,7 @@ export async function startUpload(album) {
   try {
     if (analysisRun) await analysisRun;
     if (session.items.some((x) => x.shot.selected && !x.checked)) await analyze();
-    if (cancelled) throw new Error('Abgebrochen');
+    if (cancelled) throw new Error('Cancelled');
 
     const cfg = immichConfig.get();
     const todo = session.items.filter((x) => x.shot.selected && isTodo(x));
@@ -439,7 +439,7 @@ export async function startUpload(album) {
       for (const v of inflight.values()) sent += v;
       const sec = (Date.now() - t0) / 1000;
       const rate = sec > 1 ? sent / sec : 0;
-      setPhase(`Hochladen … ${ok + dup + failed}/${todo.length} · ${fmtSize(sent)} / ${fmtSize(totalBytes)}${rate ? ` · ${fmtSize(rate)}/s` : ''}`,
+      setPhase(`Uploading … ${ok + dup + failed}/${todo.length} · ${fmtSize(sent)} / ${fmtSize(totalBytes)}${rate ? ` · ${fmtSize(rate)}/s` : ''}`,
         sent, totalBytes);
     };
 
@@ -452,7 +452,7 @@ export async function startUpload(album) {
           try {
             const res = await uploadOne(it, cfg, (p) => { inflight.set(it, p * it.file.size); render(); });
             it.assetId = res.id;
-            if (res.status === 'duplicate') { it.state = 'duplicate'; dup++; logLine(`${it.file.name}: schon vorhanden`); }
+            if (res.status === 'duplicate') { it.state = 'duplicate'; dup++; logLine(`${it.file.name}: already exists`); }
             else { it.state = 'done'; ok++; logLine(`${it.file.name} ✓`, 'ok'); }
             break;
           } catch (e) {
@@ -465,7 +465,7 @@ export async function startUpload(album) {
               if (!cancelled) logLine(`${it.file.name}: ${e.message}`, 'err');
               break;
             }
-            logLine(`${it.file.name}: ${e.message} – neuer Versuch ${attempt + 1}/${MAX_RETRIES}`, 'warn');
+            logLine(`${it.file.name}: ${e.message} – retry ${attempt + 1}/${MAX_RETRIES}`, 'warn');
             await new Promise((r) => { setTimeout(r, 1500 * attempt); });
           }
         }
@@ -482,15 +482,15 @@ export async function startUpload(album) {
     if (!cancelled) await stackPairs(todo);
     if (!cancelled) {
       for (const a of albumPlan(album)) {
-        setPhase(`Album „${a.name}“ wird befüllt …`);
+        setPhase(`Filling album “${a.name}” …`);
         try {
           const r = await postJson('app/album', { name: a.name, assetIds: a.ids });
-          logLine(`Album „${a.name}“: ${r.added} neu hinzugefügt`, 'ok');
-        } catch (e) { logLine(`Album „${a.name}“: ${e.message}`, 'err'); }
+          logLine(`Album “${a.name}”: ${r.added} newly added`, 'ok');
+        } catch (e) { logLine(`Album “${a.name}”: ${e.message}`, 'err'); }
       }
     }
-    const msg = cancelled ? 'Abgebrochen' : failed ? 'Fertig mit Fehlern' : 'Fertig ✓';
-    setPhase(`${msg}: ${ok} hochgeladen, ${dup} doppelt, ${failed} Fehler`, totalBytes, totalBytes);
+    const msg = cancelled ? 'Cancelled' : failed ? 'Done with errors' : 'Done ✓';
+    setPhase(`${msg}: ${ok} uploaded, ${dup} duplicates, ${failed} errors`, totalBytes, totalBytes);
     navigator.vibrate?.(200);
   } catch (e) {
     setPhase(e.message, 0, 1);
@@ -516,7 +516,7 @@ export async function loadImmichConfig() {
   return cfg;
 }
 
-// Für automatisierte Tests
+// For automated tests
 export function exposeForTests() {
   window.__sdUploader = {
     accept,

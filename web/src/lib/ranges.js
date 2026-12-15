@@ -1,8 +1,8 @@
 import { dayKey } from './format.js';
 
 /**
- * Zeiträume für die Metadaten-Suche: je Aufnahmetag ein Tag Puffer davor und danach
- * (Immich speichert die Zeit evtl. in UTC oder einer anderen Zeitzone als die Kamera).
+ * Time ranges for the metadata search: one day of buffer before and after each capture day
+ * (Immich may store the time in UTC or in another time zone than the camera).
  */
 export function searchRanges(items) {
   const days = [...new Set(items.map((x) => x.shot?.day || dayKey(x.date)))].sort();

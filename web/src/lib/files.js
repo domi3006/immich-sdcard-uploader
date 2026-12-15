@@ -1,4 +1,4 @@
-/** Dateitypen, Sony-Kartenstruktur und Einlesen von Ordnern. */
+/** File types, Sony card layout and reading folders. */
 
 export const GROUPS = {
   photo: ['jpg', 'jpeg', 'heic', 'heif', 'png'],
@@ -6,12 +6,12 @@ export const GROUPS = {
   video: ['mp4', 'mts', 'm2ts', 'mov', 'avi'],
 };
 const EXT2GROUP = new Map(Object.entries(GROUPS).flatMap(([g, exts]) => exts.map((e) => [e, g])));
-// Sony legt Vorschaubilder/Verwaltungsdaten ab, die NICHT hochgeladen werden sollen
+// Sony stores previews/management data that must NOT be uploaded
 const SKIP_DIRS = new Set(['THMBNL', 'AVF_INFO', 'SONY', 'CLPINF', 'PLAYLIST', 'BACKUP', 'CLIPINF', '.Trashes',
   '.Spotlight-V100', 'System Volume Information', 'LOST.DIR']);
 const EXT_RE = /\.([^.]+)$/;
 const BASE_RE = /\.[^./]+$/;
-// Sony-Videovorschau: PRIVATE/M4ROOT/THMBNL/C0001T01.JPG gehört zu PRIVATE/M4ROOT/CLIP/C0001.MP4
+// Sony video preview: PRIVATE/M4ROOT/THMBNL/C0001T01.JPG belongs to PRIVATE/M4ROOT/CLIP/C0001.MP4
 const VIDEO_THUMB_RE = /^(.+)T01\.JPE?G$/i;
 const THUMB_DIR = 'THMBNL';
 
@@ -26,7 +26,7 @@ export function pathSkipped(path) {
 
 export const baseName = (name) => name.replace(BASE_RE, '');
 
-/** Ist das eine Sony-Videovorschau? Liefert den Clip-Namen (z. B. "C0001") oder null. */
+/** Is this a Sony video preview? Returns the clip name (e.g. "C0001") or null. */
 export function videoThumbClip(path) {
   const segs = path.split('/');
   if (segs.length < 2 || segs[segs.length - 2].toUpperCase() !== THUMB_DIR) return null;
@@ -37,10 +37,10 @@ export function videoThumbClip(path) {
 const GETFILE_CONCURRENCY = 8;
 
 /**
- * Durchläuft einen Ordner (File System Access API). Sony-Vorschauordner nur nach Videovorschauen.
- * Die Datei-Objekte werden je Ordner parallel geholt: jedes getFile() ist auf Android ein eigener
- * Zugriff auf die Karte, nacheinander summiert sich das bei tausenden Dateien zu Minuten.
- * onFound(anzahl) meldet den Fortschritt.
+ * Walks a folder (File System Access API). Sony preview folders only for video previews.
+ * The file objects are fetched in parallel per folder: on Android every getFile() is a separate
+ * access to the card; one after another this adds up to minutes with thousands of files.
+ * onFound(count) reports the progress.
  */
 export async function walkDir(dirHandle, prefix, out, onFound = () => {}) {
   const files = [];

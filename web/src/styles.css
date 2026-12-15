@@ -69,7 +69,7 @@ a.button.primary { background: var(--accent); color: #fff; }
 .msg.warn { background: rgba(240,180,41,.12); color: var(--warn); }
 button.danger { color: var(--err); }
 
-/* ---------- Vorschau nach Aufnahmetagen ---------- */
+/* ---------- Preview by capture day ---------- */
 .stats { grid-template-columns: repeat(4, 1fr); }
 .sel-tools { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
 button.chip {
@@ -130,15 +130,15 @@ button.chip {
 .row { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
 .row input { margin-top: 0 !important; flex: 1; }
 
-/* ---------- React-Version ---------- */
-/* Lange Listen: Browser überspringt Layout/Paint für Tage außerhalb des Bildschirms (rendering-content-visibility) */
+/* ---------- React version ---------- */
+/* Long lists: the browser skips layout/paint for days outside the screen (rendering-content-visibility) */
 .day { content-visibility: auto; contain-intrinsic-size: auto 58px; }
-/* Sony-Videovorschau (THMBNL) ist bereits richtig gedreht */
+/* Sony video preview (THMBNL) is already rotated correctly */
 .tile .thumb img.sdthumb { object-fit: cover; }
 .tile .vid {
   position: absolute; bottom: 22px; left: 5px; font-size: .9rem; text-shadow: 0 0 3px #000;
 }
-/* Album pro Tag */
+/* Album per day */
 .day-album { display: flex; align-items: center; gap: 6px; padding: 0 10px 10px 12px; }
 .day-album-icon { font-size: 1rem; opacity: .8; }
 .day-album input {

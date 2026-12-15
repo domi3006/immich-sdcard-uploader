@@ -1,14 +1,14 @@
 /*
- * Minimaler EXIF/TIFF-Leser für JPG und TIFF-basierte RAWs (ARW, DNG, NEF, CR2 …).
- * Liest nur den Dateianfang und liefert:
- *   date        – Aufnahmezeit (DateTimeOriginal > CreateDate > DateTime) als lokale Date, sonst null
- *   model, make – Kamera
- *   orientation – EXIF-Ausrichtung (1, 3, 6, 8 …)
- *   thumb       – {offset, length} des kleinsten eingebetteten JPEG-Vorschaubilds oder null
+ * Minimal EXIF/TIFF reader for JPG and TIFF-based RAWs (ARW, DNG, NEF, CR2 …).
+ * Reads only the beginning of the file and returns:
+ *   date        – capture time (DateTimeOriginal > CreateDate > DateTime) as a local Date, else null
+ *   model, make – camera
+ *   orientation – EXIF orientation (1, 3, 6, 8 …)
+ *   thumb       – {offset, length} of the smallest embedded JPEG preview or null
  *
- * Geschwindigkeit: Zuerst werden nur 72 KB gelesen – ein JPEG-APP1-Segment ist höchstens 64 KB
- * groß, und bei Sony-ARW liegen die Header ebenfalls am Dateianfang. Nur wenn ein Verweis
- * dahinter zeigt, wird einmalig bis 512 KB nachgelesen.
+ * Speed: at first only 72 KB are read – a JPEG APP1 segment is at most 64 KB, and Sony ARW files
+ * also have their headers at the beginning. Only if a pointer goes beyond that, up to 512 KB
+ * are read once more.
  */
 
 const FIRST_READ = 72 * 1024;
@@ -21,11 +21,11 @@ export function parseExifDate(s) {
   if (!m) return null;
   const [y, mo, d, h, mi, se] = m.slice(1).map(Number);
   if (y < 1971 || mo < 1 || mo > 12 || d < 1 || d > 31) return null;
-  const dt = new Date(y, mo - 1, d, h, mi, se); // Kamerazeit = lokale Zeit
+  const dt = new Date(y, mo - 1, d, h, mi, se); // camera time = local time
   return Number.isNaN(dt.getTime()) ? null : dt;
 }
 
-/** Liest einen TIFF-Header ab `start`. Liefert true, wenn Daten hinter dem Puffer gebraucht würden. */
+/** Reads a TIFF header from `start`. Returns true if data beyond the buffer would be needed. */
 function readTiff(view, start, out) {
   const size = view.byteLength;
   if (start + 8 > size) return true;
@@ -98,8 +98,8 @@ function readTiff(view, start, out) {
 
 function parse(view, out) {
   if (view.byteLength < 12) return false;
-  if (view.getUint16(0) !== 0xffd8) return readTiff(view, 0, out); // TIFF-basierte RAWs
-  // JPEG: Marker durchgehen bis APP1/Exif
+  if (view.getUint16(0) !== 0xffd8) return readTiff(view, 0, out); // TIFF-based RAWs
+  // JPEG: walk the markers up to APP1/Exif
   let p = 2;
   while (p + 4 < view.byteLength) {
     if (view.getUint8(p) !== 0xff) return false;
@@ -109,7 +109,7 @@ function parse(view, out) {
       if (p + 2 + len > view.byteLength) return true;
       return readTiff(view, p + 10, out);
     }
-    if (marker === 0xda || marker === 0xd9) return false; // Bilddaten beginnen
+    if (marker === 0xda || marker === 0xd9) return false; // image data starts
     p += 2 + len;
   }
   return p < MAX_READ;
@@ -128,7 +128,7 @@ export async function readMeta(file) {
     }
     if (out.thumb && out.thumb.offset + out.thumb.length > file.size) out.thumb = null;
   } catch {
-    /* unlesbar -> Standardwerte */
+    /* unreadable -> defaults */
   }
   return out;
 }

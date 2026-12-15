@@ -1,19 +1,19 @@
 const MODES = [
-  ['perday', 'Ein Album pro Aufnahmetag'],
-  ['single', 'Ein Album für die ganze Auswahl'],
-  ['none', 'Kein Album'],
+  ['perday', 'One album per capture day'],
+  ['single', 'One album for the whole selection'],
+  ['none', 'No album'],
 ];
 
 export default function AlbumOptions({ mode, onMode, name, edited, onName, onAuto, dayAlbums, disabled }) {
   let hint;
   if (mode === 'perday') {
     const names = dayAlbums.filter(Boolean);
-    const list = names.length ? `Alben: ${names.slice(0, 4).join(', ')}${names.length > 4 ? ` … (+${names.length - 4})` : ''}. ` : '';
-    hint = `${list}Namen direkt am jeweiligen Tag ändern – leeres Feld = kein Album für diesen Tag.`;
+    const list = names.length ? `Albums: ${names.slice(0, 4).join(', ')}${names.length > 4 ? ` … (+${names.length - 4})` : ''}. ` : '';
+    hint = `${list}Change the names right at each day – empty field = no album for that day.`;
   } else if (mode === 'single') {
-    hint = edited ? 'Eigener Name – „↺ auto“ setzt den automatischen Namen zurück.' : 'Automatischer Name – zum Ändern einfach überschreiben.';
+    hint = edited ? 'Custom name – “↺ auto” restores the automatic name.' : 'Automatic name – just overwrite it to change it.';
   } else {
-    hint = 'Die Bilder werden nur in die Zeitleiste hochgeladen.';
+    hint = 'The pictures are only uploaded to the timeline.';
   }
   return (
     <div className="album-box">
@@ -22,10 +22,10 @@ export default function AlbumOptions({ mode, onMode, name, edited, onName, onAut
           {MODES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
         </select>
       </label>
-      <label className="field" id="album-name-wrap" hidden={mode !== 'single'}>Albumname
+      <label className="field" id="album-name-wrap" hidden={mode !== 'single'}>Album name
         <span className="row">
-          <input type="text" id="album" autoComplete="off" placeholder="kamera-JJJJ.MM.TT" value={name} onChange={(e) => onName(e.target.value)} disabled={disabled} />
-          <button type="button" id="album-auto" className="chip" title="Automatischen Namen verwenden" onClick={onAuto} disabled={disabled}>↺ auto</button>
+          <input type="text" id="album" autoComplete="off" placeholder="camera-YYYY.MM.DD" value={name} onChange={(e) => onName(e.target.value)} disabled={disabled} />
+          <button type="button" id="album-auto" className="chip" title="Use automatic name" onClick={onAuto} disabled={disabled}>↺ auto</button>
         </span>
       </label>
       <p className="hint small" id="album-hint">{hint}</p>

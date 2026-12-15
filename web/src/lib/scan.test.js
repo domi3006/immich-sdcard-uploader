@@ -1,12 +1,12 @@
-// node --test: schnelles Einlesen (Parallelität, RAW+JPG nur einmal lesen)
+// node --test: fast reading (parallelism, RAW+JPG read only once)
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mapLimit, readAllMeta } from './scan.js';
 
-const LATENCY = 5; // ms je Zugriff – simuliert die SD-Karte hinter Android
+const LATENCY = 5; // ms per access – simulates the SD card behind Android
 const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
-/** Karte mit `n` Aufnahmen: RAW+JPG, nur ARW, nur JPG, JPG ohne EXIF-Datum (+ ARW), Video. */
+/** Card with `n` shots: RAW+JPG, ARW only, JPG only, JPG without EXIF date (+ ARW), video. */
 function card(n) {
   const items = [];
   const f = (name, date) => ({ name, lastModified: Date.UTC(2025, 0, 1), date });
@@ -19,7 +19,7 @@ function card(n) {
       items.push({ path: `${base}.ARW`, group: 'raw', file: f('x.ARW', d) });
     } else if (kind === 2) items.push({ path: `${base}.ARW`, group: 'raw', file: f('x.ARW', d) });
     else if (kind === 3) {
-      items.push({ path: `${base}.JPG`, group: 'photo', file: f('x.JPG', null) }); // EXIF entfernt
+      items.push({ path: `${base}.JPG`, group: 'photo', file: f('x.JPG', null) }); // EXIF removed
       items.push({ path: `${base}.ARW`, group: 'raw', file: f('x.ARW', d) });
     } else items.push({ path: `PRIVATE/M4ROOT/CLIP/C${i}.MP4`, group: 'video', file: f('x.MP4', null) });
   }
@@ -39,7 +39,7 @@ function fakeReader() {
   return { readMeta, stats };
 }
 
-test('mapLimit: Reihenfolge bleibt, höchstens limit gleichzeitig', async () => {
+test('mapLimit: keeps the order, at most limit at a time', async () => {
   let active = 0;
   let max = 0;
   const out = await mapLimit([1, 2, 3, 4, 5, 6, 7], 3, async (x) => {
@@ -49,11 +49,11 @@ test('mapLimit: Reihenfolge bleibt, höchstens limit gleichzeitig', async () => 
   assert.equal(max, 3);
 });
 
-test('RAW+JPG: nur das JPG wird gelesen, ARW übernimmt Datum ohne fremdes Vorschaubild', async () => {
+test('RAW+JPG: only the JPG is read, the ARW takes over the date without the other preview', async () => {
   const items = card(10);
   const { readMeta, stats } = fakeReader();
   const res = await readAllMeta(items, { readMeta });
-  // 10 Aufnahmen: 4×RAW+JPG (1 Zugriff), 2×nur ARW (1), 2×JPG ohne Datum + ARW (2), 2×Video (0)
+  // 10 shots: 4×RAW+JPG (1 access), 2×ARW only (1), 2×JPG without date + ARW (2), 2×video (0)
   assert.equal(stats.reads, 4 + 2 + 4);
   assert.equal(res.reads, stats.reads);
   const arw = items.find((x) => x.path.endsWith('00000.ARW'));
@@ -63,7 +63,7 @@ test('RAW+JPG: nur das JPG wird gelesen, ARW übernimmt Datum ohne fremdes Vorsc
   assert.equal(arw.meta.model, 'ILCE-6000');
   const jpg = items.find((x) => x.path.endsWith('00000.JPG'));
   assert.equal(jpg.meta.thumb.of, 'x.JPG');
-  // JPG ohne EXIF: Dateidatum; sein ARW wurde selbst gelesen und hat das Aufnahmedatum
+  // JPG without EXIF: file date; its ARW was read itself and has the capture date
   const noExif = items.find((x) => x.path.endsWith('00003.JPG'));
   assert.equal(noExif.dateFromFile, true);
   assert.equal(items.find((x) => x.path.endsWith('00003.ARW')).dateFromFile, false);
@@ -73,22 +73,22 @@ test('RAW+JPG: nur das JPG wird gelesen, ARW übernimmt Datum ohne fremdes Vorsc
   for (const it of items) assert.ok(it.date instanceof Date);
 });
 
-test('parallel: 2500 Dateien brauchen nur einen Bruchteil der Zugriffszeit', async () => {
-  const items = card(1500); // 2400 Dateien
+test('parallel: 2500 files need only a fraction of the access time', async () => {
+  const items = card(1500); // 2400 files
   const { readMeta, stats } = fakeReader();
   let last = 0;
   const t0 = performance.now();
   await readAllMeta(items, { readMeta, onProgress: (d, t) => { assert.ok(d >= last && d <= t); last = d; } });
   const ms = performance.now() - t0;
-  const sequentialMs = items.filter((x) => x.group !== 'video').length * LATENCY; // bisher: jede Datei nacheinander
+  const sequentialMs = items.filter((x) => x.group !== 'video').length * LATENCY; // previously: every file one after another
   assert.equal(last, items.length);
   assert.equal(stats.maxActive, 8);
-  assert.equal(stats.reads, 1500); // statt 2100 Bild-Dateien
+  assert.equal(stats.reads, 1500); // instead of 2100 picture files
   assert.ok(ms < sequentialMs / 5, `${ms.toFixed(0)} ms statt ~${sequentialMs} ms`);
   console.log(`# ${items.length} Dateien: ${stats.reads} Zugriffe, ${ms.toFixed(0)} ms (vorher ~${sequentialMs} ms)`);
 });
 
-test('Abbruch: nach shouldStop keine weiteren Zugriffe', async () => {
+test('cancel: no further accesses after shouldStop', async () => {
   const items = card(200);
   const { readMeta, stats } = fakeReader();
   let stop = false;

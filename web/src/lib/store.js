@@ -1,9 +1,9 @@
 /**
- * Kleine externe Stores für useSyncExternalStore.
+ * Small external stores for useSyncExternalStore.
  *
- * Die Dateiliste einer SD-Karte kann tausende Einträge haben. Sie liegt deshalb außerhalb von
- * React (veränderliche Objekte + Versionszähler); Komponenten abonnieren nur abgeleitete,
- * primitive Werte und memoisierte Kacheln rendern nur neu, wenn sich ihr Zustand ändert.
+ * The file list of an SD card can have thousands of entries. It therefore lives outside of
+ * React (mutable objects + version counter); components only subscribe to derived, primitive
+ * values, and memoized tiles only re-render when their state changes.
  */
 import { useSyncExternalStore } from 'react';
 
@@ -29,7 +29,7 @@ export function useStore(store, selector = identity) {
   return useSyncExternalStore(store.subscribe, () => selector(store.get()));
 }
 
-// ------------------------------------------------------------------ Sitzung (aktuelle Kartenauswahl)
+// ------------------------------------------------------------------ Session (current card selection)
 /**
  * items: {file, path, group, meta, date, dateFromFile, checksum, checked, state, assetId, error, shot, thumbFile}
  * shots: {key, items[], date, day, dateFromFile, selected}
@@ -37,11 +37,11 @@ export function useStore(store, selector = identity) {
  */
 export const session = {
   gen: 0,
-  picked: false, // true, sobald Dateien gewählt wurden (Übersicht statt Auswahlknöpfe)
+  picked: false, // true once files have been chosen (overview instead of picker buttons)
   items: [],
   shots: [],
   days: [],
-  dayOf: new Map(), // day-Schlüssel -> day
+  dayOf: new Map(), // day key -> day
   version: createStore(0),
 };
 
@@ -51,9 +51,9 @@ export function sessionChanged(shotsTouched) {
 }
 export const useSessionVersion = () => useStore(session.version);
 
-// ------------------------------------------------------------------ Status/Fortschritt/Protokoll
-// Fortschritt ändert sich bei Uploads sehr oft → gedrosselt (rerender-use-ref-transient-values).
-export const progress = createStore({ phase: 'Bereit', value: 0, max: 1, current: '' }, { throttleMs: 80 });
+// ------------------------------------------------------------------ Status/progress/log
+// Progress changes very often during uploads → throttled (rerender-use-ref-transient-values).
+export const progress = createStore({ phase: 'Ready', value: 0, max: 1, current: '' }, { throttleMs: 80 });
 export function setPhase(phase, value, max) {
   progress.set((p) => ({
     ...p,

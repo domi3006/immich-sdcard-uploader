@@ -14,7 +14,7 @@ const onNone = guard(selectNone);
 const onNew = guard(selectNew);
 const onReset = guard(() => reset(false));
 
-/** Kennzahlen der Auswahl in einem Durchlauf (js-combine-iterations). */
+/** Key figures of the selection in a single pass (js-combine-iterations). */
 function selectionStats() {
   let sel = 0;
   let todo = 0;
@@ -39,10 +39,10 @@ export default function Review({ albumMode, setAlbumMode }) {
   const isAnalyzing = useStore(analyzing);
   const cfg = useStore(immichConfig);
 
-  // Aufgeklappte Tage: nur Abweichungen vom Standard merken (Standard: nur bei genau einem Tag offen)
+  // Expanded days: only remember deviations from the default (default: open only if there is exactly one day)
   const [openOverrides, setOpenOverrides] = useState(() => new Map());
   const [customName, setCustomName] = useState(null);
-  // Eigene Albumnamen pro Tag (nur Abweichungen vom automatischen Namen)
+  // Custom album names per day (only deviations from the automatic name)
   const [dayNames, setDayNames] = useState(() => new Map());
   const [lastFailed, setLastFailed] = useState(0);
 
@@ -52,7 +52,7 @@ export default function Review({ albumMode, setAlbumMode }) {
   const allOpen = days.length > 0 && days.every((d) => isOpen(d.day));
 
   const toggleOpen = useCallback((day) => {
-    // Aufklappen großer Tage ist nicht dringend → blockiert keine Eingaben (rerender-transitions)
+    // Expanding large days is not urgent → does not block input (rerender-transitions)
     startTransition(() => {
       setOpenOverrides((m) => {
         const next = new Map(m);
@@ -62,7 +62,7 @@ export default function Review({ albumMode, setAlbumMode }) {
     });
   }, []);
 
-  // Stabil für memoisierte Tage (rerender-functional-setstate); null = automatischer Name
+  // Stable for memoized days (rerender-functional-setstate); null = automatic name
   const setDayName = useCallback((day, value) => {
     setDayNames((m) => {
       const next = new Map(m);
@@ -77,7 +77,7 @@ export default function Review({ albumMode, setAlbumMode }) {
     startTransition(() => setOpenOverrides(new Map(days.map((d) => [d.day, open]))));
   };
 
-  // Abgeleitete Werte direkt beim Rendern (rerender-derived-state-no-effect)
+  // Derived values computed while rendering (rerender-derived-state-no-effect)
   const st = selectionStats();
   const prefix = albumPrefix(cfg);
   const selDays = selectedDays();
@@ -98,21 +98,21 @@ export default function Review({ albumMode, setAlbumMode }) {
 
   return (
     <section className={isBusy ? 'card locked' : 'card'} id="step-review">
-      <h2>2. Auswählen &amp; hochladen</h2>
+      <h2>2. Select &amp; upload</h2>
       <div className="stats">
-        <div><span id="s-sel">{st.sel}</span><small>ausgewählt</small></div>
-        <div><span id="s-new">{st.unknown ? '…' : st.todo}</span><small>neu</small></div>
-        <div><span id="s-dup">{st.dup}</span><small>schon in Immich</small></div>
-        <div><span id="s-size">{fmtSize(st.bytes)}</span><small>hochzuladen</small></div>
+        <div><span id="s-sel">{st.sel}</span><small>selected</small></div>
+        <div><span id="s-new">{st.unknown ? '…' : st.todo}</span><small>new</small></div>
+        <div><span id="s-dup">{st.dup}</span><small>already in Immich</small></div>
+        <div><span id="s-size">{fmtSize(st.bytes)}</span><small>to upload</small></div>
       </div>
-      <p className="hint small"><span id="s-found">{session.items.length}</span> Dateien auf der Karte gefunden, nach Aufnahmetagen gruppiert.
-        Standardmäßig ist alles ausgewählt – Tage oder einzelne Bilder abwählen, um nur einen Teil zu importieren.</p>
+      <p className="hint small"><span id="s-found">{session.items.length}</span> files found on the card, grouped by capture day.
+        Everything is selected by default – deselect days or single pictures to import only a part.</p>
 
       <div className="sel-tools">
-        <button type="button" id="sel-all" className="chip" onClick={onAll}>Alle</button>
-        <button type="button" id="sel-none" className="chip" onClick={onNone}>Keine</button>
-        <button type="button" id="sel-new" className="chip" onClick={onNew}>Nur neue</button>
-        <button type="button" id="sel-expand" className="chip" onClick={toggleAll}>{allOpen ? 'Alle Tage zuklappen' : 'Alle Tage aufklappen'}</button>
+        <button type="button" id="sel-all" className="chip" onClick={onAll}>All</button>
+        <button type="button" id="sel-none" className="chip" onClick={onNone}>None</button>
+        <button type="button" id="sel-new" className="chip" onClick={onNew}>Only new</button>
+        <button type="button" id="sel-expand" className="chip" onClick={toggleAll}>{allOpen ? 'Collapse all days' : 'Expand all days'}</button>
       </div>
       <div id="days" className="days">
         {days.map((d) => (
@@ -145,12 +145,12 @@ export default function Review({ albumMode, setAlbumMode }) {
 
       <div className="actions">
         <button type="button" id="btn-upload" className="primary" disabled={uploadDisabled} onClick={upload}>
-          {lastFailed ? '🔁 Fehlgeschlagene erneut versuchen' : '⬆️ Hochladen'}
+          {lastFailed ? '🔁 Retry failed' : '⬆️ Upload'}
         </button>
-        <button type="button" id="btn-cancel" className="secondary" hidden={!isBusy} onClick={cancelUpload}>Abbrechen</button>
-        <button type="button" id="btn-reset" className="link" disabled={isBusy} onClick={onReset}>Neue Auswahl</button>
+        <button type="button" id="btn-cancel" className="secondary" hidden={!isBusy} onClick={cancelUpload}>Cancel</button>
+        <button type="button" id="btn-reset" className="link" disabled={isBusy} onClick={onReset}>New selection</button>
       </div>
-      <p className="hint small">Bildschirm bitte anlassen und den Tab im Vordergrund halten, bis der Upload fertig ist.</p>
+      <p className="hint small">Please keep the screen on and the tab in the foreground until the upload is finished.</p>
     </section>
   );
 }

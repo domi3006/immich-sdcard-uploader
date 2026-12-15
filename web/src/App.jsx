@@ -9,21 +9,21 @@ import Picker from './components/Picker.jsx';
 import Review from './components/Review.jsx';
 import LogCard from './components/LogCard.jsx';
 
-// Früh starten, nicht erst nach dem ersten Rendern (async-*: Wasserfall vermeiden)
+// Start early, not only after the first render (async-*: avoid waterfalls)
 const mePromise = api('app/me');
 
-const CONN_NONE = { cls: 'pending', text: 'Noch kein Immich-Server hinterlegt' };
+const CONN_NONE = { cls: 'pending', text: 'No Immich server configured yet' };
 
 export default function App() {
   const [me, setMe] = useState(null);
   const [view, setView] = useState('loading'); // loading | login | settings | main
   const [settingsFirst, setSettingsFirst] = useState(false);
-  const [conn, setConn] = useState({ cls: 'pending', text: 'Lade …' });
-  // Albummodus bleibt bei „Neue Auswahl“ erhalten. Standard: ein Album pro Aufnahmetag
+  const [conn, setConn] = useState({ cls: 'pending', text: 'Loading …' });
+  // The album mode is kept on “New selection”. Default: one album per capture day
   const [albumMode, setAlbumMode] = useState('perday');
 
   const loadConfig = useCallback(async () => {
-    setConn({ cls: 'pending', text: 'Verbinde mit Immich …' });
+    setConn({ cls: 'pending', text: 'Connecting to Immich …' });
     try {
       const cfg = await loadImmichConfig();
       setConn({ cls: 'ok', text: `✓ Immich ${cfg.immichVersion}${cfg.user ? ` · ${cfg.user}` : ''}` });
@@ -53,7 +53,7 @@ export default function App() {
       setView('main');
       loadConfig();
     }, (e) => {
-      if (alive) setConn({ cls: 'err', text: `✗ Server nicht erreichbar: ${e.message}` });
+      if (alive) setConn({ cls: 'err', text: `✗ Server not reachable: ${e.message}` });
     });
     return () => { alive = false; };
   }, [loadConfig, openSettings]);

@@ -1,11 +1,11 @@
-/** SHA-1-Prüfsummen im Web Worker, mit versioniertem localStorage-Cache. */
+/** SHA-1 checksums in a web worker, with a versioned localStorage cache. */
 import { Sha1 } from './sha1.js';
 
 const CHUNK = 4 * 1024 * 1024;
-// Versionierter Schlüssel (client-localstorage-schema); v1 = SHA-1 hex
+// versioned key (client-localstorage-schema); v1 = SHA-1 hex
 const PREFIX = 'sdu:v1:sha1:';
 const LEGACY_PREFIX = 'sha1:';
-const memo = new Map(); // js-cache-storage: localStorage nur einmal pro Datei lesen
+const memo = new Map(); // js-cache-storage: read localStorage only once per file
 
 let worker = null;
 let nextId = 1;
@@ -56,14 +56,14 @@ export function cachedHash(file) {
   try {
     v = localStorage.getItem(PREFIX + k);
     if (!v) {
-      // Einträge der früheren Version übernehmen
+      // take over entries of the previous version
       v = localStorage.getItem(LEGACY_PREFIX + k);
       if (v) {
         localStorage.setItem(PREFIX + k, v);
         localStorage.removeItem(LEGACY_PREFIX + k);
       }
     }
-  } catch { /* privater Modus o. Ä. */ }
+  } catch { /* private mode or similar */ }
   memo.set(k, v);
   return v;
 }
@@ -73,6 +73,6 @@ export async function checksum(file) {
   if (hit) return hit;
   const h = await hashInWorker(file);
   memo.set(fileKey(file), h);
-  try { localStorage.setItem(PREFIX + fileKey(file), h); } catch { /* voll */ }
+  try { localStorage.setItem(PREFIX + fileKey(file), h); } catch { /* full */ }
   return h;
 }
