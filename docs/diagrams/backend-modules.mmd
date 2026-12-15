@@ -1,3 +1,5 @@
+%% SPDX-FileCopyrightText: 2026 Dominik Laton
+%% SPDX-License-Identifier: MIT
 flowchart LR
     main["__main__.py<br>uvicorn"] --> app["app.py<br>routes, Immich proxy,<br>static files"]
     app --> config["config.py<br>environment"]
