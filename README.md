@@ -32,9 +32,6 @@ other cameras as well.
   </tr>
 </table>
 
-> ℹ️ The app's user interface is currently in German. Button labels below are quoted as they
-> appear in the app, with a translation in parentheses.
-
 ---
 
 <a id="usage"></a>
@@ -72,7 +69,7 @@ other cameras as well.
      4. Copy the key shown and paste it into the app
    - optionally an **album prefix**: the beginning of the automatic album names
      (leave empty = camera name, e.g. `a6000`)
-3. Tap **"Verbindung testen & speichern"** (test connection & save). Done.
+3. Tap **"Test connection & save"**. Done.
 
 You can open the settings again at any time via ⚙️.
 
@@ -81,24 +78,23 @@ You can open the settings again at any time via ⚙️.
 ## Uploading photos
 
 1. **Insert the card**: SD card into the card reader, card reader into the phone.
-2. Tap **"SD-Karte / Ordner wählen"** (choose SD card / folder), select the USB storage in the
-   dialog and allow access. If this button is missing: **"Einzelne Dateien wählen"** (choose
-   individual files) → USB storage → `DCIM` → `100MSDCF` → ⋮ → "Select all".
+2. Tap **"Choose SD card / folder"**, select the USB storage in the dialog and allow
+   access. If this button is missing: **"Choose individual files"** → USB storage → `DCIM` → `100MSDCF` → ⋮ → "Select all".
 3. **Select**: The app shows the pictures by day. What is already in Immich is marked.
    Select or deselect whole days with the checkbox, single pictures by tapping them.
-   Quick selection: **Alle** (all), **Keine** (none), **Nur neue** (only new).
+   Quick selection: **All**, **None**, **Only new**.
 4. **Check the albums**: Every day gets its own album (e.g. `a6000-2025.07.14`). Change the name
    right at the day (e.g. "Anna's wedding") or clear the field if the day should not get an album.
    ↺ restores the original name. Alternatively: one album for everything or none at all.
-5. Tap **"Hochladen"** (upload). Keep the screen on and Chrome in the foreground until
-   "Fertig" (done) appears.
+5. Tap **"Upload"**. Keep the screen on and Chrome in the foreground until "Done"
+   appears.
 
 ![Preview grouped by capture day](docs/screen-preview.png)
 
 ## Good to know
 
 - **Cancelling is no problem**: Next time the app detects what is already uploaded and only uploads the rest.
-- **Failed files** can be uploaded again with "Fehlgeschlagene erneut versuchen" (retry failed).
+- **Failed files** can be uploaded again with "Retry failed".
 - **RAW + JPG**: In Immich you see the JPG; the RAW sits behind it in the same stack. Only the JPG goes into the album.
 - **Without a capture date** (e.g. edited pictures) the file date is used.
 - **Videos** are uploaded too, the camera's small preview files are not.
@@ -126,7 +122,7 @@ Two modes:
 |---|---|---|
 | Sign-in | via **authentik** | none or a shared password |
 | Immich account | everyone their own | one fixed account for all |
-| HTTPS | required | recommended (without HTTPS only "choose individual files") |
+| HTTPS | required | recommended (without HTTPS only "Choose individual files") |
 
 ## Multi-user with authentik
 
