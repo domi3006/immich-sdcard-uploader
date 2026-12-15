@@ -23,9 +23,10 @@ from the plugin `git-workflow@domi3006-skills` (repository `domi3006/claude-skil
 ## Language
 
 - Talk to the user in German.
-- Commit messages, pull request titles and descriptions are written in English.
-- The user documentation (README, CONTRIBUTING) is still German; keep it German until the user
-  decides to translate it.
+- All text in the repository is written in English (documentation, comments, commit messages,
+  pull requests).
+- Exception: the app's user interface texts are still German. The README quotes them as shown
+  in the app, with an English translation in parentheses.
 
 ## Other
 
