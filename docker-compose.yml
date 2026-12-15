@@ -10,12 +10,12 @@ services:
     ports:
       - "${HOST_PORT:-3000}:3000"
     volumes:
-      # Benutzereinstellungen (verschlüsselte API-Keys) und automatisch erzeugter SECRET_KEY
+      # User settings (encrypted API keys) and the automatically generated SECRET_KEY
       - sdu-data:/data
-      # Optional für HTTPS im Container: Zertifikate einhängen und TLS_* in .env setzen
+      # Optional for HTTPS in the container: mount certificates and set TLS_* in .env
       # - ./certs:/certs:ro
-    # Wenn Immich mit dem offiziellen docker-compose auf demselben Host läuft,
-    # dasselbe Netz nutzen, damit z. B. http://immich_server:2283 funktioniert:
+    # If Immich runs on the same host with the official docker-compose,
+    # use the same network so that e.g. http://immich_server:2283 works:
     # networks:
     #   - default
     #   - immich
