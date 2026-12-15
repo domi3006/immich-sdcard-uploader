@@ -1,11 +1,11 @@
-"""Immich SD-Card Uploader – Web-/Proxy-Server (Starlette).
+"""Immich SD card uploader – web/proxy server (Starlette).
 
-Betriebsarten:
- - OIDC (Mehrbenutzer, z. B. authentik): OIDC_ISSUER/OIDC_CLIENT_ID/OIDC_CLIENT_SECRET/PUBLIC_URL gesetzt.
-   Jeder Benutzer hinterlegt in den Einstellungen seinen eigenen Immich-Server und API-Key.
- - Einzelbenutzer: IMMICH_URL + IMMICH_API_KEY aus der Umgebung (optional APP_PASSWORD).
+Modes:
+ - OIDC (multi-user, e.g. authentik): OIDC_ISSUER/OIDC_CLIENT_ID/OIDC_CLIENT_SECRET/PUBLIC_URL set.
+   Every user enters their own Immich server and API key in the settings.
+ - Single user: IMMICH_URL + IMMICH_API_KEY from the environment (optionally APP_PASSWORD).
 
-Der Immich-API-Key verlässt nie den Server; Uploads werden 1:1 an Immich durchgestreamt.
+The Immich API key never leaves the server; uploads are streamed to Immich 1:1.
 """
 from __future__ import annotations
 
@@ -57,8 +57,8 @@ def redirect(location: str, cookies: list[str] = ()) -> Response:
 
 def html_error(status: int, msg: str, cookies: list[str] = ()) -> Response:
     page = f"""<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Anmeldung</title><body style="font-family:system-ui;background:#12151b;color:#e8eaef;padding:24px">
-<h1 style="font-size:1.3rem">Anmeldung fehlgeschlagen</h1><p>{html.escape(str(msg))}</p><p><a style="color:#4f8cff" href="/auth/login">Erneut versuchen</a></p></body>"""
+<title>Sign-in</title><body style="font-family:system-ui;background:#12151b;color:#e8eaef;padding:24px">
+<h1 style="font-size:1.3rem">Sign-in failed</h1><p>{html.escape(str(msg))}</p><p><a style="color:#4f8cff" href="/auth/login">Try again</a></p></body>"""
     r = Response(page, status, media_type="text/html; charset=utf-8", headers={"cache-control": "no-store"})
     for c in cookies:
         r.headers.append("set-cookie", c)
@@ -74,14 +74,14 @@ async def read_json(request: Request, limit: int = 5 * 1024 * 1024) -> dict:
     async for c in request.stream():
         size += len(c)
         if size > limit:
-            raise BadBody("Anfrage zu groß")
+            raise BadBody("Request too large")
         chunks.append(c)
     try:
         data = json.loads(b"".join(chunks).decode("utf-8") or "{}")
     except ValueError as e:
-        raise BadBody("Ungültiges JSON") from e
+        raise BadBody("Invalid JSON") from e
     if not isinstance(data, dict):
-        raise BadBody("Ungültiges JSON")
+        raise BadBody("Invalid JSON")
     return data
 
 
@@ -93,7 +93,7 @@ MIME = {
 }
 
 
-# Schnellabgleich: höchstens so viele Zeiträume bzw. Ergebnisseiten (à 1000 Assets) je Anfrage
+# Quick check: at most this many time ranges or result pages (1000 assets each) per request
 MAX_KNOWN_RANGES = 400
 MAX_KNOWN_PAGES = 200
 
@@ -123,27 +123,27 @@ def create_app(cfg: config_mod.Config | None = None) -> Starlette:
     single_conn = Conn(cfg.immich_url, cfg.api_key, cfg.insecure_tls, cfg.album_prefix)
     pw_hash = hashlib.sha256(cfg.app_password.encode()).digest()
 
-    # ------------------------------------------------------------ Hilfen
+    # ------------------------------------------------------------ Helpers
     def session_user(request: Request) -> dict | None:
         return sessions.verify(parse_cookies(request.headers.get("cookie")).get("sdu_session"))
 
     def require_user(request: Request, need_conn: bool = True):
-        """Liefert (user, conn) oder eine fertige Fehlerantwort."""
+        """Returns (user, conn) or a ready error response."""
         if mode == "single":
             return {"sub": "local", "name": None, "email": ""}, single_conn
         user = session_user(request)
         if not user:
-            return send(401, {"error": "Nicht angemeldet", "login": "auth/login"})
+            return send(401, {"error": "Not signed in", "login": "auth/login"})
         c = store.get_connection(user["sub"])
         conn = Conn(c["immichUrl"], c["apiKey"], c["insecureTls"], c["albumPrefix"]) if c else None
         if need_conn and not conn:
-            return send(409, {"error": "Bitte zuerst in den Einstellungen Immich-Server und API-Key hinterlegen", "needsSettings": True})
+            return send(409, {"error": "Please enter the Immich server and API key in the settings first", "needsSettings": True})
         return user, conn
 
     def same_origin(request: Request) -> bool:
         origin = request.headers.get("origin")
         if not origin:
-            return True  # ältere Browser / gleiche Seite ohne Origin; SameSite=Lax schützt zusätzlich
+            return True  # older browsers / same page without Origin; SameSite=Lax protects as well
         try:
             o = urlsplit(origin)
             if cfg.public_url:
@@ -168,13 +168,13 @@ def create_app(cfg: config_mod.Config | None = None) -> Starlette:
         pw = decoded.split(":", 1)[1] if ":" in decoded else decoded
         return hmac.compare_digest(hashlib.sha256(pw.encode()).digest(), pw_hash)
 
-    # ------------------------------------------------------------ Auth-Routen
+    # ------------------------------------------------------------ Auth routes
     async def login(request: Request) -> Response:
         try:
             url, flow = await oidc.begin()
         except Exception as e:  # noqa: BLE001
             log("login error", e)
-            return html_error(502, f"Identitätsanbieter nicht erreichbar: {e}")
+            return html_error(502, f"Identity provider not reachable: {e}")
         return redirect(url, [sessions.cookie("sdu_oidc", sessions.sign(flow), 600)])
 
     async def callback(request: Request) -> Response:
@@ -192,7 +192,7 @@ def create_app(cfg: config_mod.Config | None = None) -> Starlette:
         target = await oidc.logout_url() or cfg.public_url + "/"
         return redirect(target, [sessions.clear("sdu_session")])
 
-    # ------------------------------------------------------------ App-API
+    # ------------------------------------------------------------ App API
     async def me(request: Request) -> Response:
         if mode == "single":
             return send(200, {"mode": "single", "user": None, "settingsEditable": False, "configured": True})
@@ -225,9 +225,9 @@ def create_app(cfg: config_mod.Config | None = None) -> Starlette:
             new_key = str(body.get("apiKey") or "").strip()
             api_key = new_key or store.get_raw_api_key(user["sub"])
             if not api_key:
-                raise ValueError("API-Key fehlt")
+                raise ValueError("API key missing")
             if len(api_key) > 256 or API_KEY_BAD.search(api_key):
-                raise ValueError("API-Key hat ein ungültiges Format")
+                raise ValueError("API key has an invalid format")
         except ValueError as e:
             return send(400, {"error": str(e)})
         insecure = cfg.allow_insecure_tls_setting and bool(body.get("insecureTls"))
@@ -235,7 +235,7 @@ def create_app(cfg: config_mod.Config | None = None) -> Starlette:
         try:
             result = await immich.test_connection(Conn(immich_url, api_key, insecure))
         except ImmichError as e:
-            return send(422, {"error": f"Verbindungstest fehlgeschlagen: {e}"})
+            return send(422, {"error": f"Connection test failed: {e}"})
         store.save(user["sub"], user, {"immichUrl": immich_url, "apiKey": new_key, "albumPrefix": prefix, "insecureTls": insecure})
         log("settings saved", user["sub"], immich_url)
         return send(200, {"ok": True, **result, "settings": store.get_public(user["sub"])})
@@ -258,17 +258,17 @@ def create_app(cfg: config_mod.Config | None = None) -> Starlette:
             status, info = await immich.json(conn, "GET", "/users/me")
         except ImmichError as e:
             log("config error", e)
-            return send(502, {"ok": False, "error": f"Immich nicht erreichbar: {e}"})
+            return send(502, {"ok": False, "error": f"Immich not reachable: {e}"})
         return send(200, {
             "ok": True,
             "immichVersion": f"{v['major']}.{v['minor']}.{v['patch']}",
-            # Bis Immich v2.x sind deviceAssetId/deviceId Pflichtfelder, ab v3 entfernt.
+            # Up to Immich v2.x deviceAssetId/deviceId are required fields, removed in v3.
             "legacyFields": v["major"] < 3,
             "deviceId": cfg.device_id,
             "user": user_name(info) if status == 200 else None,
             "userWarning": None if status == 200
-            else "Immich lehnt den API-Key ab – bitte in den Einstellungen prüfen" if status == 401
-            else f"Benutzerinfo nicht lesbar (HTTP {status}) – API-Key-Rechte prüfen",
+            else "Immich rejects the API key – please check the settings" if status == 401
+            else f"User info not readable (HTTP {status}) – check the API key permissions",
             "albumPrefix": conn.album_prefix,
         })
 
@@ -281,7 +281,7 @@ def create_app(cfg: config_mod.Config | None = None) -> Starlette:
         except BadBody as e:
             return send(400, {"error": str(e)})
         if not isinstance(body.get("assets"), list):
-            return send(400, {"error": "assets fehlt"})
+            return send(400, {"error": "assets missing"})
         assets = [{"id": a["id"], "checksum": a["checksum"]} for a in body["assets"]
                   if isinstance(a, dict) and isinstance(a.get("id"), str) and isinstance(a.get("checksum"), str)]
         try:
@@ -289,13 +289,13 @@ def create_app(cfg: config_mod.Config | None = None) -> Starlette:
         except ImmichError as e:
             return send(502, {"error": str(e)})
         if status != 200:
-            return send(status, {"error": (j.get("message") if isinstance(j, dict) else j) or "Fehler"})
+            return send(status, {"error": (j.get("message") if isinstance(j, dict) else j) or "Error"})
         return send(200, j)
 
     async def known(request: Request) -> Response:
-        """Schnellabgleich ohne Prüfsummen: sucht in Immich (Metadaten-Suche) im Zeitraum der Aufnahmen
-        nach Assets mit gleichem Dateinamen UND gleicher Dateigröße. Die Karte muss dafür nicht komplett
-        gelesen werden. Was hier nicht gefunden wird, erkennt Immich beim Upload selbst als Duplikat."""
+        """Quick check without checksums: searches Immich (metadata search) within the time range of the
+        shots for assets with the same file name AND the same file size. The card does not have to be
+        read completely for this. What is not found here, Immich detects as a duplicate on upload."""
         ctx = require_user(request)
         if isinstance(ctx, Response):
             return ctx
@@ -308,7 +308,7 @@ def create_app(cfg: config_mod.Config | None = None) -> Starlette:
         files = [f for f in body.get("files") or [] if isinstance(f, dict) and isinstance(f.get("id"), str)
                  and isinstance(f.get("name"), str) and isinstance(f.get("size"), int)]
         if not ranges or not files:
-            return send(400, {"error": "ranges und files erforderlich"})
+            return send(400, {"error": "ranges and files required"})
         wanted = {(f["name"], f["size"]) for f in files}
         found: dict[tuple[str, int], dict] = {}
         pages = 0
@@ -325,7 +325,7 @@ def create_app(cfg: config_mod.Config | None = None) -> Starlette:
                     return send(502, {"error": str(e)})
                 if status != 200 or not isinstance(j, dict):
                     return send(status if status >= 400 else 502,
-                                {"error": (j.get("message") if isinstance(j, dict) else j) or "Fehler"})
+                                {"error": (j.get("message") if isinstance(j, dict) else j) or "Error"})
                 res = j.get("assets") or {}
                 for a in res.get("items") or []:
                     key = (a.get("originalFileName"), (a.get("exifInfo") or {}).get("fileSizeInByte"))
@@ -337,14 +337,14 @@ def create_app(cfg: config_mod.Config | None = None) -> Starlette:
         return send(200, {"results": results, "complete": pages < MAX_KNOWN_PAGES})
 
     async def upload(request: Request) -> Response:
-        """Upload wird als Stream 1:1 an Immich durchgereicht (kein Zwischenspeichern)."""
+        """The upload is streamed to Immich 1:1 (no buffering)."""
         ctx = require_user(request)
         if isinstance(ctx, Response):
             return ctx
         user, conn = ctx
         ct = request.headers.get("content-type", "")
         if not ct.startswith("multipart/form-data"):
-            return send(400, {"error": "multipart/form-data erwartet"})
+            return send(400, {"error": "multipart/form-data expected"})
         headers = {"x-api-key": conn.api_key, "content-type": ct, "accept": "application/json"}
         if request.headers.get("content-length"):
             headers["content-length"] = request.headers["content-length"]
@@ -357,17 +357,17 @@ def create_app(cfg: config_mod.Config | None = None) -> Starlette:
         try:
             r = await immich.client(conn).post(
                 conn.immich_url + "/api/assets", content=body(), headers=headers,
-                # Gesamtdauer unbegrenzt (große Videos), aber nicht ewig hängen, wenn Immich
-                # unterwegs verschwindet: 2 min ohne Fortschritt beim Senden, 5 min auf die Antwort.
+                # Unlimited total duration (large videos), but do not hang forever if Immich
+                # disappears on the way: 2 min without progress while sending, 5 min for the response.
                 timeout=UPLOAD_TIMEOUT,
             )
         except ClientDisconnect:
             log("upload aborted by client", user["sub"])
-            return send(499, {"error": "Client hat abgebrochen"})
+            return send(499, {"error": "Client aborted"})
         except httpx.HTTPError as e:
-            msg = "Zeitüberschreitung" if isinstance(e, httpx.TimeoutException) else str(e) or type(e).__name__
+            msg = "Timeout" if isinstance(e, httpx.TimeoutException) else str(e) or type(e).__name__
             log("upload upstream error", type(e).__name__, msg)
-            return send(502, {"error": f"Verbindung zu Immich unterbrochen ({msg})"})
+            return send(502, {"error": f"Connection to Immich interrupted ({msg})"})
         try:
             j = r.json()
         except ValueError:
@@ -388,32 +388,32 @@ def create_app(cfg: config_mod.Config | None = None) -> Starlette:
         name = str(body.get("name") or "").strip()
         ids = [x for x in body.get("assetIds") or [] if isinstance(x, str)] if isinstance(body.get("assetIds"), list) else []
         if not name:
-            return send(400, {"error": "Albumname fehlt"})
+            return send(400, {"error": "Album name missing"})
         if not ids:
             return send(200, {"added": 0})
         try:
             status, albums = await immich.json(conn, "GET", "/albums")
             if status != 200:
-                return send(502, {"error": f"Alben nicht lesbar (HTTP {status})"})
+                return send(502, {"error": f"Albums not readable (HTTP {status})"})
             found = next((a for a in albums or [] if isinstance(a, dict) and a.get("albumName") == name), None)
             if not found:
                 status, found = await immich.json(conn, "POST", "/albums", {"albumName": name})
                 if status not in (200, 201) or not isinstance(found, dict):
-                    return send(502, {"error": f"Album nicht anlegbar (HTTP {status})"})
+                    return send(502, {"error": f"Album could not be created (HTTP {status})"})
                 log("album created", user["sub"], name, found.get("id"))
             added = 0
             for i in range(0, len(ids), 500):
                 status, res = await immich.json(conn, "PUT", f"/albums/{quote(str(found['id']), safe='')}/assets", {"ids": ids[i:i + 500]})
                 if status != 200:
-                    return send(502, {"error": f"Hinzufügen fehlgeschlagen (HTTP {status})"})
+                    return send(502, {"error": f"Adding failed (HTTP {status})"})
                 added += sum(1 for x in res or [] if isinstance(x, dict) and x.get("success"))
         except ImmichError as e:
             return send(502, {"error": str(e)})
         return send(200, {"albumId": found["id"], "added": added})
 
     async def stack(request: Request) -> Response:
-        """Fasst zusammengehörige Dateien (z. B. JPG + ARW) in Immich zu einem Stapel zusammen.
-        Die erste ID wird das Titelbild des Stapels."""
+        """Combines related files (e.g. JPG + ARW) into one stack in Immich.
+        The first ID becomes the cover of the stack."""
         ctx = require_user(request)
         if isinstance(ctx, Response):
             return ctx
@@ -424,24 +424,24 @@ def create_app(cfg: config_mod.Config | None = None) -> Starlette:
             return send(400, {"error": str(e)})
         ids = body.get("assetIds")
         if not isinstance(ids, list) or not all(isinstance(x, str) and x for x in ids) or not 2 <= len(set(ids)) <= 50:
-            return send(400, {"error": "assetIds: 2 bis 50 IDs erwartet"})
+            return send(400, {"error": "assetIds: 2 to 50 IDs expected"})
         ids = list(dict.fromkeys(ids))
         try:
             status, res = await immich.json(conn, "POST", "/stacks", {"assetIds": ids})
-            if status == 404:  # Immich vor v1.112: Stapel über stackParentId
+            if status == 404:  # Immich before v1.112: stacks via stackParentId
                 status, res = await immich.json(conn, "PUT", "/assets", {"ids": ids[1:], "stackParentId": ids[0]})
                 if status in (200, 204):
                     return send(200, {"stackId": None, "primaryAssetId": ids[0]})
         except ImmichError as e:
             return send(502, {"error": str(e)})
         if status in (401, 403):
-            return send(502, {"error": "API-Key hat kein Recht zum Stapeln („stack.create“, „asset.update“)"})
+            return send(502, {"error": "API key has no permission to stack (\"stack.create\", \"asset.update\")"})
         if status not in (200, 201) or not isinstance(res, dict):
             msg = res.get("message") if isinstance(res, dict) else None
-            return send(502, {"error": f"Stapel nicht anlegbar (HTTP {status}){': ' + str(msg) if msg else ''}"})
+            return send(502, {"error": f"Stack could not be created (HTTP {status}){': ' + str(msg) if msg else ''}"})
         return send(200, {"stackId": res.get("id"), "primaryAssetId": res.get("primaryAssetId", ids[0])})
 
-    # ------------------------------------------------------------ Statische Dateien (React-Build)
+    # ------------------------------------------------------------ Static files (React build)
     def static(request: Request) -> Response:
         rel = request.url.path
         if rel in ("", "/"):
@@ -449,11 +449,11 @@ def create_app(cfg: config_mod.Config | None = None) -> Starlette:
         try:
             file = (static_root / rel.lstrip("/")).resolve()
         except (OSError, ValueError):
-            return PlainTextResponse("Ungültiger Pfad", 400)
+            return PlainTextResponse("Invalid path", 400)
         if static_root not in file.parents or not file.is_file():
-            return PlainTextResponse("Nicht gefunden", 404)
+            return PlainTextResponse("Not found", 404)
         ext = file.suffix.lower()
-        # Vite-Assets tragen einen Inhalts-Hash im Namen → dürfen dauerhaft gecacht werden.
+        # Vite assets carry a content hash in their name → may be cached permanently.
         hashed = "assets" in file.relative_to(static_root).parts[:1]
         headers = {
             "cache-control": "public, max-age=31536000, immutable" if hashed else "no-cache",
@@ -490,16 +490,16 @@ def create_app(cfg: config_mod.Config | None = None) -> Starlette:
         if p == "/healthz":
             return send(200, {"ok": True, "mode": mode})
         if mode == "single" and not basic_auth_ok(request):
-            return PlainTextResponse("Anmeldung erforderlich", 401,
+            return PlainTextResponse("Sign-in required", 401,
                                      headers={"www-authenticate": 'Basic realm="Immich SD Uploader", charset="UTF-8"'})
         if mode == "oidc" and p.startswith("/auth/"):
             h = auth_routes.get((p, m))
-            return await h(request) if h else send(404, {"error": "Unbekannter Endpunkt"})
+            return await h(request) if h else send(404, {"error": "Unknown endpoint"})
         if p.startswith("/app/"):
             if m not in ("GET", "HEAD") and not same_origin(request):
-                return send(403, {"error": "Fremde Herkunft (Origin) abgelehnt"})
+                return send(403, {"error": "Foreign origin rejected"})
             h = app_routes.get((p, m))
-            return await h(request) if h else send(404, {"error": "Unbekannter Endpunkt"})
+            return await h(request) if h else send(404, {"error": "Unknown endpoint"})
         if m in ("GET", "HEAD"):
             return static(request)
         return Response(status_code=405)
@@ -511,20 +511,20 @@ def create_app(cfg: config_mod.Config | None = None) -> Starlette:
             return Response(status_code=499)
         except Exception as e:  # noqa: BLE001
             log("unhandled", repr(e))
-            return send(500, {"error": "Interner Fehler"})
+            return send(500, {"error": "Internal error"})
 
     @contextlib.asynccontextmanager
     async def lifespan(_app):
         where = f"{'https' if cfg.tls_cert else 'http'}://0.0.0.0:{cfg.port}"
         if mode == "oidc":
-            log(f"Immich SD Uploader (Mehrbenutzer, OIDC: {cfg.oidc_issuer}) läuft auf {where}, öffentlich {cfg.public_url}")
+            log(f"Immich SD Uploader (multi-user, OIDC: {cfg.oidc_issuer}) running on {where}, public {cfg.public_url}")
             try:
                 await oidc.discover()
                 log("OIDC-Discovery ok")
             except Exception as e:  # noqa: BLE001
                 log(f"WARNUNG: {e}")
         else:
-            log(f"Immich SD Uploader (Einzelbenutzer) läuft auf {where} -> {cfg.immich_url}")
+            log(f"Immich SD Uploader (single user) running on {where} -> {cfg.immich_url}")
         yield
         await immich.aclose()
         await oidc_http.aclose()

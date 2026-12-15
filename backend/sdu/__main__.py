@@ -1,4 +1,4 @@
-"""Startet den Server: python -m sdu"""
+"""Starts the server: python -m sdu"""
 import uvicorn
 
 from . import config

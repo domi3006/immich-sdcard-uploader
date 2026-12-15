@@ -1,7 +1,7 @@
-"""Persistente Benutzereinstellungen (JSON im Daten-Volume), API-Keys AES-256-GCM-verschlüsselt.
+"""Persistent user settings (JSON in the data volume), API keys encrypted with AES-256-GCM.
 
-Das Dateiformat ist kompatibel zur früheren Node.js-Version: vorhandene users.json und
-secret.key werden unverändert weiterverwendet.
+The file format is compatible with the earlier Node.js version: existing users.json and
+secret.key files are reused unchanged.
 """
 from __future__ import annotations
 
@@ -32,23 +32,23 @@ class Store:
         except FileNotFoundError:
             self.users = {}
         except (OSError, ValueError) as e:
-            raise SystemExit(f"FEHLER: {self.file} ist nicht lesbar: {e}") from e
+            raise SystemExit(f"ERROR: {self.file} is not readable: {e}") from e
 
-    # ------------------------------------------------------------------ Krypto
+    # ------------------------------------------------------------------ Crypto
     def encrypt(self, text: str) -> str:
         iv = os.urandom(12)
-        ct = self._aes.encrypt(iv, text.encode(), None)  # Chiffrat || 16 Byte Tag
+        ct = self._aes.encrypt(iv, text.encode(), None)  # ciphertext || 16 byte tag
         b64 = lambda b: base64.b64encode(b).decode()  # noqa: E731
         return ":".join(["v1", b64(iv), b64(ct[-16:]), b64(ct[:-16])])
 
     def decrypt(self, blob: str) -> str:
         v, iv, tag, data = str(blob).split(":")
         if v != "v1":
-            raise ValueError("Unbekanntes Format")
+            raise ValueError("Unknown format")
         raw = base64.b64decode(data) + base64.b64decode(tag)
         return self._aes.decrypt(base64.b64decode(iv), raw, None).decode()
 
-    # ------------------------------------------------------------------ Lesen
+    # ------------------------------------------------------------------ Reading
     @staticmethod
     def _prefix(u: dict) -> str:
         p = u.get("albumPrefix")
@@ -72,7 +72,7 @@ class Store:
             return None
         try:
             key = self.decrypt(u["apiKeyEnc"])
-        except Exception:  # z. B. SECRET_KEY geändert
+        except Exception:  # e.g. SECRET_KEY changed
             return None
         return {"immichUrl": u["immichUrl"], "apiKey": key, "insecureTls": bool(u.get("insecureTls")), "albumPrefix": self._prefix(u)}
 
@@ -83,7 +83,7 @@ class Store:
         except Exception:
             return ""
 
-    # ------------------------------------------------------------------ Schreiben
+    # ------------------------------------------------------------------ Writing
     def _save(self) -> None:
         tmp = self.file.with_suffix(".json.tmp")
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
@@ -94,7 +94,7 @@ class Store:
     def save(self, sub: str, profile: dict, settings: dict) -> None:
         with self._lock:
             prev = dict(self.users.get(sub) or {})
-            prev.pop("defaultAlbum", None)  # altes Feld (vor Album-Präfix)
+            prev.pop("defaultAlbum", None)  # old field (before the album prefix)
             api_key = settings.get("apiKey") or ""
             self.users[sub] = {
                 **prev,
@@ -126,11 +126,11 @@ class Store:
 
 
 def load_secret(data_dir: Path) -> str:
-    """SECRET_KEY aus der Umgebung oder einmalig erzeugt und im Daten-Volume gespeichert."""
+    """SECRET_KEY from the environment, or generated once and stored in the data volume."""
     env = os.environ.get("SECRET_KEY")
     if env:
         if len(env) < 32:
-            raise SystemExit("FEHLER: SECRET_KEY muss mindestens 32 Zeichen lang sein")
+            raise SystemExit("ERROR: SECRET_KEY must be at least 32 characters long")
         return env
     Path(data_dir).mkdir(parents=True, exist_ok=True)
     f = Path(data_dir) / "secret.key"

@@ -1,4 +1,4 @@
-"""Konfiguration aus Umgebungsvariablen."""
+"""Configuration from environment variables."""
 from __future__ import annotations
 
 import os
@@ -31,13 +31,13 @@ class Config:
     tls_cert: str = ""
     tls_key: str = ""
     session_days: float = 30.0
-    # Einzelbenutzer
+    # single user
     immich_url: str = ""
     api_key: str = ""
     app_password: str = ""
     album_prefix: str = ""
     insecure_tls: bool = False
-    # Mehrbenutzer (OIDC)
+    # multi-user (OIDC)
     oidc_issuer: str = ""
     oidc_client_id: str = ""
     oidc_client_secret: str = ""
@@ -84,11 +84,11 @@ def load(env: dict[str, str] | None = None) -> Config:
 
 
 def validate(cfg: Config) -> None:
-    """Bricht mit verständlicher Meldung ab, wenn Pflichtwerte fehlen."""
+    """Exits with a clear message if required values are missing."""
     if cfg.mode == "oidc":
         if not cfg.oidc_client_id or not cfg.oidc_client_secret:
-            raise SystemExit("FEHLER: OIDC_CLIENT_ID und OIDC_CLIENT_SECRET müssen gesetzt sein.")
+            raise SystemExit("ERROR: OIDC_CLIENT_ID and OIDC_CLIENT_SECRET must be set.")
         if not re.match(r"^https?://", cfg.public_url):
-            raise SystemExit("FEHLER: PUBLIC_URL (z. B. https://sd.example.com) muss im OIDC-Modus gesetzt sein.")
+            raise SystemExit("ERROR: PUBLIC_URL (e.g. https://sd.example.com) must be set in OIDC mode.")
     elif not cfg.immich_url or not cfg.api_key:
-        raise SystemExit("FEHLER: Entweder OIDC_ISSUER (Mehrbenutzer) oder IMMICH_URL + IMMICH_API_KEY (Einzelbenutzer) setzen.")
+        raise SystemExit("ERROR: Set either OIDC_ISSUER (multi-user) or IMMICH_URL + IMMICH_API_KEY (single user).")
