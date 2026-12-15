@@ -1,4 +1,4 @@
-# Testumgebung: Mock-Immich + Uploader (aus dem echten Dockerfile gebaut)
+# Test environment: mock Immich + uploader (built from the real Dockerfile)
 name: sd-uploader-test
 services:
   immich_server:
@@ -11,11 +11,11 @@ services:
     command: ["node", "/mock/server.js"]
     ports: ["2283:2283"]
   sd-uploader:
-    image: ${SDU_IMAGE:-sd-uploader:test}  # gebaut von build-image.sh
+    image: ${SDU_IMAGE:-sd-uploader:test}  # built by build-image.sh
     environment:
       IMMICH_URL: http://immich_server:2283
       IMMICH_API_KEY: test-key
       APP_PASSWORD: ${APP_PASSWORD:-}
-      ALBUM_PREFIX: kamera
+      ALBUM_PREFIX: camera
     ports: ["3000:3000"]
     depends_on: [immich_server]

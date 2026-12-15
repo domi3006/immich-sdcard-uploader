@@ -1,8 +1,8 @@
 'use strict';
 /*
- * Richtet in einem frischen authentik per API ein: OAuth2-Provider + Anwendung "sd-uploader",
- * Gruppen (uploader, family, guests) und Testbenutzer alice/bob/carol.
- * Entspricht dem, was man in der authentik-Oberfläche von Hand klickt (siehe README).
+ * Sets up a fresh authentik through its API: OAuth2 provider + application "sd-uploader",
+ * groups (uploader, family, guests) and test users alice/bob/carol.
+ * Matches what you click by hand in the authentik user interface (see README).
  */
 const AK = process.env.AK_URL || 'http://localhost:9000';
 const TOKEN = process.env.AK_TOKEN || 'ak-bootstrap-token-0123456789';
@@ -22,14 +22,14 @@ async function api(method, p, body) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 (async () => {
-  // Warten, bis Bootstrap-Token und Standard-Flows (Blueprints) vom Worker angelegt sind
+  // Wait until the worker has created the bootstrap token and the default flows (blueprints)
   let flows;
   for (let i = 0; i < 60; i++) {
     try {
       flows = (await api('GET', '/flows/instances/?page_size=100')).results;
       const need = ['default-provider-authorization-implicit-consent', 'default-provider-invalidation-flow', 'default-authentication-flow'];
       if (need.every((s) => flows.some((f) => f.slug === s))) break;
-    } catch { /* noch nicht bereit */ }
+    } catch { /* not ready yet */ }
     await sleep(5000);
   }
   const flow = (slug) => flows.find((f) => f.slug === slug).pk;
@@ -65,5 +65,5 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const u = await api('POST', '/core/users/', { username, name, email, is_active: true, path: 'users', groups: gs.map((g) => groups[g]) });
     await api('POST', `/core/users/${u.pk}/set_password/`, { password: PASSWORD });
   }
-  console.log(`authentik eingerichtet: Provider ${provider.pk}, ${mappings.length} Scope-Mappings, 3 Benutzer`);
+  console.log(`authentik set up: provider ${provider.pk}, ${mappings.length} scope mappings, 3 users`);
 })().catch((e) => { console.error(e.message); process.exit(1); });

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Erzeugt eine simulierte Sony-a6000-SD-Karte mit echten JPEGs/EXIF für Integrationstests.
+"""Creates a simulated Sony a6000 SD card with real JPEGs/EXIF for integration tests.
 
-Aufruf: make-card.py ZIELORDNER   (Zeitzone über TZ, z. B. TZ=Europe/Berlin)
-Benötigt: Pillow, piexif, ffmpeg
+Usage: make-card.py TARGET_DIR   (time zone via TZ, e.g. TZ=Europe/Berlin)
+Requires: Pillow, piexif, ffmpeg
 """
 import io, os, struct, subprocess, sys, time, datetime
 import piexif
@@ -48,7 +48,7 @@ def jpeg(name, color, exif_date, mtime, orientation=1):
 
 
 def arw(name, color, exif_date, mtime):
-    """TIFF-Struktur wie Sony ARW (IFD0 mit Modell, Vorschaubild, Exif-IFD mit Aufnahmedatum)."""
+    """TIFF structure like Sony ARW (IFD0 with model, preview image, Exif IFD with capture date)."""
     th = thumb_bytes(picture(color, name))
     model, dto = b'ILCE-6000\0', exif_date.replace('-', ':').encode() + b'\0'
     e = '<'
@@ -71,14 +71,14 @@ def arw(name, color, exif_date, mtime):
     return p
 
 
-# Tag 1: 14.07.2025 – RAW+JPG-Paar und ein Hochformat-Bild
+# Day 1: 2025-07-14 – RAW+JPG pair and a portrait picture
 jpeg('DSC00001.JPG', (180, 60, 40), '2025-07-14 10:30:15', '2025-07-14 10:30:15')
 arw('DSC00001.ARW', (180, 60, 40), '2025-07-14 10:30:15', '2025-07-14 10:30:15')
 jpeg('DSC00002.JPG', (40, 120, 60), '2025-07-14 16:45:00', '2025-07-14 16:45:00', orientation=6)
-# Tag 2: 15.07.2025 – ein Bild OHNE EXIF-Datum (nur Dateidatum 18:00) und eins mit
+# Day 2: 2025-07-15 – one picture WITHOUT an EXIF date (file date 18:00 only) and one with
 jpeg('DSC00003.JPG', (40, 60, 180), None, '2025-07-15 18:00:00')
 jpeg('DSC00004.JPG', (120, 120, 40), '2025-07-15 19:10:00', '2025-07-15 19:10:00')
-# Tag 3: 16.07.2025 – Video + Foto + reines RAW (nur ARW, kein JPG), dazu Sony-Vorschaubild, das übersprungen werden muss
+# Day 3: 2025-07-16 – video + photo + RAW only (ARW, no JPG), plus a Sony thumbnail that must be skipped
 mp4 = os.path.join(clip, 'C0001.MP4')
 subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=320x240:rate=25:duration=2',
                 '-pix_fmt', 'yuv420p', '-map_metadata', '-1', mp4], check=True)

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Prüft die Traefik-Beispiele aus deploy/traefik/ mit einem echten Traefik v3:
-#  - Variante Docker-Labels   -> http://labels.localhost:8080/
-#  - Variante dynamic-Datei   -> http://file.localhost:8080/
-# Die Beispieldateien werden nur minimal angepasst (Hostname, Entrypoint ohne TLS, Test-Image).
-# Zusätzlich: langsamer Upload (> 60 s) klappt mit readTimeout 0, scheitert mit dem Traefik-Standard.
+# Checks the Traefik examples from deploy/traefik/ with a real Traefik v3:
+#  - variant Docker labels    -> http://labels.localhost:8080/
+#  - variant dynamic file     -> http://file.localhost:8080/
+# The example files are adapted only minimally (host name, entrypoint without TLS, test image).
+# Additionally: a slow upload (> 60 s) works with readTimeout 0 and fails with the Traefik default.
 set -euo pipefail
 cd "$(dirname "$0")"
 [ "${SKIP_BUILD:-}" = 1 ] || ./build-image.sh >/dev/null
@@ -18,7 +18,7 @@ cleanup() {
 trap cleanup EXIT
 docker network create $NET >/dev/null
 
-# --- Beispiele übernehmen und für den Test anpassen
+# --- take over the examples and adapt them for the test
 python3 - "$W" "$NET" <<'PY'
 import re, sys
 w, net = sys.argv[1], sys.argv[2]
@@ -45,7 +45,7 @@ mkdir "$W/dynamic" && mv "$W/sd-uploader.yml" "$W/dynamic/"
 cat > "$W/.env" <<'ENV'
 IMMICH_URL=http://immich_server:2283
 IMMICH_API_KEY=test-key
-ALBUM_PREFIX=kamera
+ALBUM_PREFIX=camera
 ENV
 cat > "$W/stack.yml" <<YML
 services:
@@ -91,15 +91,15 @@ done
 
 rc=0
 for h in labels file; do
-  [ "${SKIP_E2E:-}" = 1 ] && { curl -sf "http://$h.localhost:8080/app/config" >/dev/null && echo "  ✔ $h: erreichbar" || { echo "  ✘ $h"; rc=1; }; continue; }
+  [ "${SKIP_E2E:-}" = 1 ] && { curl -sf "http://$h.localhost:8080/app/config" >/dev/null && echo "  ✔ $h: reachable" || { echo "  ✘ $h"; rc=1; }; continue; }
   echo
-  echo "=== Traefik, Variante $h ==="
+  echo "=== Traefik, variant $h ==="
   APP_URL="http://$h.localhost:8080/" MOCK_URL=http://localhost:2283 node e2e.js || rc=1
 done
 
-# --- langsamer Upload (~80 s) über beide Entrypoints gleichzeitig
+# --- slow upload (~80 s) through both entrypoints at the same time
 echo
-echo "=== Langsamer Upload (~80 s) ==="
+echo "=== Slow upload (~80 s) ==="
 head -c 1600000 /dev/urandom > "$W/slow.jpg"
 up() {
   curl -s -o /dev/null -w '%{http_code}' --max-time 300 --limit-rate 20k -H 'origin: http://file.localhost:'"$1" \
@@ -108,6 +108,6 @@ up() {
 }
 up 8080 > "$W/r0" & up 8081 > "$W/r60" & wait
 r0=$(cat "$W/r0"); r60=$(cat "$W/r60")
-if [ "$r0" = 201 ]; then echo "  ✔ readTimeout 0: langsamer Upload angekommen (HTTP $r0)"; else echo "  ✘ readTimeout 0: HTTP $r0"; rc=1; fi
-if [ "$r60" != 201 ]; then echo "  ✔ Traefik-Standard (60 s) bricht ab (HTTP ${r60:-000}) – Hinweis in der Doku ist nötig"; else echo "  ✘ Standard-Timeout hat nicht abgebrochen"; rc=1; fi
+if [ "$r0" = 201 ]; then echo "  ✔ readTimeout 0: slow upload arrived (HTTP $r0)"; else echo "  ✘ readTimeout 0: HTTP $r0"; rc=1; fi
+if [ "$r60" != 201 ]; then echo "  ✔ Traefik default (60 s) aborts (HTTP ${r60:-000}) – the note in the docs is needed"; else echo "  ✘ default timeout did not abort"; rc=1; fi
 exit $rc

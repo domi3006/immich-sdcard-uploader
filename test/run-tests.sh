@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Baut den Uploader-Container und testet ihn gegen Mock-Immich v2 und v3 (+ Passwortschutz).
+# Builds the uploader container and tests it against mock Immich v2 and v3 (+ password protection).
 set -euo pipefail
 cd "$(dirname "$0")"
 [ "${SKIP_BUILD:-}" = 1 ] || ./build-image.sh >/dev/null
@@ -19,7 +19,7 @@ run 2 ""
 run 3 "geheim123"
 docker compose -f docker-compose.test.yml down -v >/dev/null 2>&1
 
-# Mehrbenutzer mit Mock-OIDC (schnell, ohne authentik)
+# Multi-user with mock OIDC (fast, without authentik)
 O=docker-compose.oidc.yml
 docker compose -f $O up -d --wait >/dev/null
 COMPOSE_FILE=$O APP_URL=http://localhost:3001 IDP=mock IDP_HOST=oidc node e2e-oidc.js || rc=$?

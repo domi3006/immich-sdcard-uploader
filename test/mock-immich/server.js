@@ -1,9 +1,9 @@
 'use strict';
 /**
- * Mock-Immich für Tests. Bildet die verwendeten Endpunkte gemäß der offiziellen
- * OpenAPI-Spezifikation nach (inkl. Validierung von Pflichtfeldern je Version).
- *   MOCK_MAJOR=2 -> deviceAssetId/deviceId sind Pflicht (Immich <= v2.x)
- *   MOCK_MAJOR=3 -> diese Felder existieren nicht mehr; unbekannte Felder -> 400 (strenger als nötig)
+ * Mock Immich for tests. Imitates the endpoints in use according to the official
+ * OpenAPI specification (incl. validation of required fields per version).
+ *   MOCK_MAJOR=2 -> deviceAssetId/deviceId are required (Immich <= v2.x)
+ *   MOCK_MAJOR=3 -> these fields no longer exist; unknown fields -> 400 (stricter than needed)
  */
 const http = require('node:http');
 const crypto = require('node:crypto');
@@ -17,7 +17,7 @@ const byChecksum = new Map(); // hex -> id
 const albums = new Map(); // id -> {id, albumName, assetIds:Set}
 const stacks = new Map(); // id -> {id, primaryAssetId, assetIds[]}
 const requests = [];
-const config = { search: true }; // search=false: Metadaten-Suche fehlt (z. B. API-Key ohne asset.read)
+const config = { search: true }; // search=false: metadata search missing (e.g. API key without asset.read)
 
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 
@@ -65,7 +65,7 @@ async function handle(req, res) {
   const p = url.pathname;
   requests.push({ method: req.method, path: p });
 
-  // Test-Hilfsendpunkte (ohne Auth)
+  // Test helper endpoints (no auth)
   if (p === '/__state') {
     return send(res, 200, {
       assets: [...assets.entries()].map(([id, a]) => ({ id, ...a })),
@@ -104,7 +104,7 @@ async function handle(req, res) {
     const q = JSON.parse((await readBody(req)).toString());
     const size = Math.min(q.size || 250, 1000);
     if (!ISO.test(q.takenAfter || '') || !ISO.test(q.takenBefore || '')) return send(res, 400, { message: 'takenAfter/takenBefore must be ISO' });
-    // Der Mock kennt keine EXIF-Daten -> Zeitraum wird nicht gefiltert
+    // The mock knows no EXIF data -> the time range is not filtered
     const all = [...assets.entries()];
     const page = Number(q.page || 1);
     const items = all.slice((page - 1) * size, page * size).map(([id, a]) => ({
@@ -169,7 +169,7 @@ async function handle(req, res) {
     if (Object.keys(rest).length) return send(res, 400, { message: Object.keys(rest).map((k) => `property ${k} should not exist`) });
     if (!Array.isArray(assetIds) || assetIds.length < 2) return send(res, 400, { message: 'assetIds must contain at least 2 elements' });
     if (assetIds.some((id) => !assets.has(id))) return send(res, 400, { message: 'Not found or no asset.update access' });
-    // bestehende Stapel dieser Assets werden zusammengeführt (wie in Immich)
+    // existing stacks of these assets are merged (as in Immich)
     for (const [id, st] of stacks) if (st.assetIds.some((x) => assetIds.includes(x))) stacks.delete(id);
     const st = { id: crypto.randomUUID(), primaryAssetId: assetIds[0], assetIds };
     stacks.set(st.id, st);
@@ -178,7 +178,7 @@ async function handle(req, res) {
   send(res, 404, { message: 'Not found' });
 }
 
-// Abgebrochene Uploads (z. B. Proxy-Timeout) dürfen den Mock nicht beenden
+// Aborted uploads (e.g. proxy timeout) must not end the mock
 const server = http.createServer((req, res) => {
   handle(req, res).catch((e) => {
     console.log('request failed:', req.method, req.url, e.code || e.message);

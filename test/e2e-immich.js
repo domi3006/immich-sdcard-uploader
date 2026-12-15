@@ -1,8 +1,8 @@
 'use strict';
 /*
- * Integrationstest gegen ECHTES Immich: Vorschau nach Aufnahmetagen, Teilimport, Datum ohne EXIF,
- * automatische/manuelle Albumnamen, Album pro Tag. Login über Mock-OIDC, Android-Chrome-Emulation.
- * Umgebung: APP_URL, IMMICH (vom Host), KEYS (JSON aus immich-setup.js), CARD (Ordner aus make-card.py)
+ * Integration test against a REAL Immich: preview by capture day, partial import, date without EXIF,
+ * automatic/manual album names, album per day. Login via mock OIDC, Android Chrome emulation.
+ * Environment: APP_URL, IMMICH (from the host), KEYS (JSON from immich-setup.js), CARD (folder from make-card.py)
  */
 const { chromium, devices } = require('playwright');
 const fs = require('node:fs');
@@ -62,7 +62,7 @@ const waitPhase = async (page, re, timeout = 120000) => {
   try {
     await page.waitForFunction((src) => new RegExp(src).test(document.getElementById('phase').textContent), re.source, { timeout });
   } catch (e) {
-    console.log('  Phase beim Timeout:', await page.textContent('#phase'), '| aktuell:', await page.textContent('#current'));
+    console.log('  phase at timeout:', await page.textContent('#phase'), '| current:', await page.textContent('#current'));
     throw e;
   }
 };
@@ -70,13 +70,13 @@ const dayBox = (page, day) => page.locator(`.day[data-day="${day}"]`);
 
 (async () => {
   const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP oidc 127.0.0.1'] });
-  // Handy in deutscher Zeitzone
-  const ctx = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'Europe/Berlin', locale: 'de-DE' });
+  // phone in the German time zone
+  const ctx = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'Europe/Berlin', locale: 'en-GB' });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => { console.log('  PAGE ERROR', e.message); failures++; });
-  console.log('\n=== Test gegen echtes Immich ' + (await (await fetch(IMMICH + '/api/server/version')).json()).major + '.x ===');
+  console.log('\n=== Test against real Immich ' + (await (await fetch(IMMICH + '/api/server/version')).json()).major + '.x ===');
 
-  // ---------------------------------------------------------- Login + Einstellungen
+  // ---------------------------------------------------------- login + settings
   await page.goto(APP_URL + '/');
   await page.click('#btn-login');
   await page.fill('#username', 'alice');
@@ -85,46 +85,46 @@ const dayBox = (page, day) => page.locator(`.day[data-day="${day}"]`);
   await page.fill('#set-url', 'http://immich-server:2283');
   await page.fill('#set-key', KEYS.alice);
   await page.click('#btn-save');
-  await page.waitForFunction(() => /Gespeichert|fehlgeschlagen|Saved|failed/.test(document.getElementById('settings-msg').textContent));
+  await page.waitForFunction(() => /Saved|failed/.test(document.getElementById('settings-msg').textContent));
   const msg = await page.textContent('#settings-msg');
-  check(/(Gespeichert|Saved) – Immich 3\./.test(msg), 'Echtes Immich in den Einstellungen verbunden: ' + msg);
+  check(/Saved – Immich 3\./.test(msg), 'real Immich connected in the settings: ' + msg);
   await page.click('#btn-settings-back');
   await page.waitForSelector('#conn.ok');
 
-  // ---------------------------------------------------------- 1. Vorschau nach Tagen, Tag 3 abwählen
+  // ---------------------------------------------------------- 1. preview by day, deselect day 3
   await openCard(page);
-  await waitPhase(page, /Bereit zum Hochladen|Ready to upload|schon in Immich|already in Immich|Fehler|Error/);
+  await waitPhase(page, /Ready to upload|already in Immich|Error/);
   const dayKeys = await page.$$eval('.day', (els) => els.map((e) => e.dataset.day));
-  check(JSON.stringify(dayKeys) === JSON.stringify(['2025-07-14', '2025-07-15', '2025-07-16']), 'Drei Aufnahmetage erkannt: ' + dayKeys.join(', '));
-  check((await page.textContent('#s-found')) === '8', 'Acht Dateien gefunden (Thumbnail übersprungen): ' + (await page.textContent('#s-found')));
-  check((await page.textContent('#s-sel')) === '8', 'Standard: alles ausgewählt');
+  check(JSON.stringify(dayKeys) === JSON.stringify(['2025-07-14', '2025-07-15', '2025-07-16']), 'three capture days detected: ' + dayKeys.join(', '));
+  check((await page.textContent('#s-found')) === '8', 'eight files found (thumbnail skipped): ' + (await page.textContent('#s-found')));
+  check((await page.textContent('#s-sel')) === '8', 'default: everything selected');
   const info1 = await dayBox(page, '2025-07-14').locator('.day-info').textContent();
-  check(/2 (Fotos|photos)/.test(info1), 'RAW+JPG werden als eine Aufnahme gezählt: ' + info1);
-  check(await page.inputValue('#album-mode') === 'perday', 'Standard: ein Album pro Aufnahmetag');
-  check(await dayBox(page, '2025-07-14').locator('.day-album-name').inputValue() === 'a6000-2025.07.14', 'Albumname pro Tag aus Kameramodell: a6000-2025.07.14');
+  check(/2 photos/.test(info1), 'RAW+JPG are counted as one shot: ' + info1);
+  check(await page.inputValue('#album-mode') === 'perday', 'default: one album per capture day');
+  check(await dayBox(page, '2025-07-14').locator('.day-album-name').inputValue() === 'a6000-2025.07.14', 'album name per day from the camera model: a6000-2025.07.14');
   await page.selectOption('#album-mode', 'single');
-  check(await page.inputValue('#album') === 'a6000-2025.07.14-2025.07.16', 'Ein Album für alles: automatischer Name ' + (await page.inputValue('#album')));
+  check(await page.inputValue('#album') === 'a6000-2025.07.14-2025.07.16', 'one album for everything: automatic name ' + (await page.inputValue('#album')));
 
   await dayBox(page, '2025-07-16').locator('.day-cb').uncheck();
-  check((await page.textContent('#s-sel')) === '5', 'Tag 3 abgewählt -> 5 Dateien ausgewählt');
-  check(await page.inputValue('#album') === 'a6000-2025.07.14-2025.07.15', 'Albumname passt sich der Auswahl an: ' + (await page.inputValue('#album')));
+  check((await page.textContent('#s-sel')) === '5', 'day 3 deselected -> 5 files selected');
+  check(await page.inputValue('#album') === 'a6000-2025.07.14-2025.07.15', 'album name follows the selection: ' + (await page.inputValue('#album')));
 
-  // Thumbnails & einzelne Kachel
+  // thumbnails & single tile
   await dayBox(page, '2025-07-14').locator('.day-toggle').click();
   await page.waitForSelector('.day[data-day="2025-07-14"] .tile img', { timeout: 10000 });
   const tiles = await dayBox(page, '2025-07-14').locator('.tile').count();
-  check(tiles === 2, `Tag 1 zeigt 2 Kacheln (Paar + Einzelbild): ${tiles}`);
-  check(await dayBox(page, '2025-07-14').locator('.tile img.rot6').count() === 1, 'Hochformat-Vorschau wird gedreht (EXIF-Ausrichtung)');
+  check(tiles === 2, `day 1 shows 2 tiles (pair + single picture): ${tiles}`);
+  check(await dayBox(page, '2025-07-14').locator('.tile img.rot6').count() === 1, 'portrait preview is rotated (EXIF orientation)');
   await page.selectOption('#album-mode', 'perday');
-  // Bild für die README nur auf Wunsch erneuern (sonst bleibt das Arbeitsverzeichnis nach Testläufen sauber)
+  // renew the README picture only on request (otherwise the working tree stays clean after test runs)
   if (process.env.SCREENSHOT === '1') await page.screenshot({ path: path.join(__dirname, '..', 'docs', 'screen-preview.png'), fullPage: true });
   await page.selectOption('#album-mode', 'single');
 
   await page.click('#btn-upload');
-  await waitPhase(page, /Fertig|Abgebrochen|Done|Cancelled/);
-  check(/5 (hochgeladen|uploaded), 0 (doppelt|duplicates), 0 (Fehler|errors)/.test(await page.textContent('#phase')), 'Teilimport: ' + (await page.textContent('#phase')));
+  await waitPhase(page, /Done|Cancelled/);
+  check(/5 uploaded, 0 duplicates, 0 errors/.test(await page.textContent('#phase')), 'partial import: ' + (await page.textContent('#phase')));
 
-  // Warten auf Metadaten-Extraktion in Immich
+  // wait for the metadata extraction in Immich
   let assets = [];
   for (let i = 0; i < 40; i++) {
     assets = await allAssets();
@@ -132,94 +132,94 @@ const dayBox = (page, day) => page.locator(`.day[data-day="${day}"]`);
     await sleep(1500);
   }
   const byName = Object.fromEntries(assets.map((a) => [a.originalFileName, a]));
-  check(Object.keys(byName).sort().join(',') === 'DSC00001.ARW,DSC00001.JPG,DSC00002.JPG,DSC00003.JPG,DSC00004.JPG', 'Nur die ausgewählten Dateien in Immich: ' + Object.keys(byName).sort().join(','));
+  check(Object.keys(byName).sort().join(',') === 'DSC00001.ARW,DSC00001.JPG,DSC00002.JPG,DSC00003.JPG,DSC00004.JPG', 'only the selected files in Immich: ' + Object.keys(byName).sort().join(','));
   const d3 = byName['DSC00003.JPG'];
-  check(d3 && d3.localDateTime.startsWith('2025-07-15T18:00:00'), `Bild ohne EXIF-Datum bekommt Dateidatum 15.07.2025 18:00 (Immich: ${d3 && d3.localDateTime})`);
+  check(d3 && d3.localDateTime.startsWith('2025-07-15T18:00:00'), `picture without EXIF date gets the file date 2025-07-15 18:00 (Immich: ${d3 && d3.localDateTime})`);
   const d1 = byName['DSC00001.JPG'];
-  check(d1 && d1.localDateTime.startsWith('2025-07-14T10:30:15'), `Bild mit EXIF behält EXIF-Datum 14.07.2025 10:30:15 (Immich: ${d1 && d1.localDateTime})`);
+  check(d1 && d1.localDateTime.startsWith('2025-07-14T10:30:15'), `picture with EXIF keeps the EXIF date 2025-07-14 10:30:15 (Immich: ${d1 && d1.localDateTime})`);
   const d4 = byName['DSC00004.JPG'];
-  check(d3 && d4 && new Date(d3.localDateTime) < new Date(d4.localDateTime), 'Reihenfolge in der Zeitleiste stimmt (18:00 ohne EXIF vor 19:10 mit EXIF)');
+  check(d3 && d4 && new Date(d3.localDateTime) < new Date(d4.localDateTime), 'order in the timeline is correct (18:00 without EXIF before 19:10 with EXIF)');
   const stacks = await immich('GET', '/stacks');
   const pair = stacks.find((x) => x.primaryAssetId === d1.id);
   const pairNames = pair ? pair.assets.map((a) => a.originalFileName).sort().join('+') : '-';
-  check(stacks.length === 1 && pairNames === 'DSC00001.ARW+DSC00001.JPG', `JPG+ARW in Immich gestapelt, JPG als Titelbild (${pairNames})`);
+  check(stacks.length === 1 && pairNames === 'DSC00001.ARW+DSC00001.JPG', `JPG+ARW stacked in Immich, JPG as cover (${pairNames})`);
   let al = await albums();
   const a1 = al.find((a) => a.albumName === 'a6000-2025.07.14-2025.07.15');
-  check(a1 && a1.assetCount === 4, `Album „a6000-2025.07.14-2025.07.15“ mit 4 Aufnahmen (RAW+JPG nur als JPG) (${a1 && a1.assetCount})`);
+  check(a1 && a1.assetCount === 4, `album "a6000-2025.07.14-2025.07.15" with 4 shots (RAW+JPG only as JPG) (${a1 && a1.assetCount})`);
   const a1Names = a1 ? (await immich('POST', '/search/metadata', { albumIds: [a1.id], size: 100 })).assets.items.map((x) => x.originalFileName).sort() : [];
-  check(a1Names.includes('DSC00001.JPG') && !a1Names.includes('DSC00001.ARW'), `Im Album nur das JPG des Stapels, nicht das ARW (${a1Names.join(', ')})`);
+  check(a1Names.includes('DSC00001.JPG') && !a1Names.includes('DSC00001.ARW'), `only the JPG of the stack in the album, not the ARW (${a1Names.join(', ')})`);
 
-  // ---------------------------------------------------------- 2. Gleiche Karte: „Nur neue“ + Album pro Tag
-  // Immich liest Dateigröße/EXIF nach dem Upload im Hintergrund; erst danach findet der Schnellabgleich die Dateien
+  // ---------------------------------------------------------- 2. same card: "Only new" + album per day
+  // Immich reads file size/EXIF in the background after the upload; only then does the quick check find the files
   for (let i = 0; i < 60 && !(await allAssets()).every((a) => a.exifInfo?.fileSizeInByte); i++) await new Promise((r) => { setTimeout(r, 1000); });
   await page.click('#btn-reset');
   await openCard(page);
-  await waitPhase(page, /Bereit zum Hochladen|Ready to upload|schon in Immich|already in Immich|Fehler|Error/);
-  check(/schon in Immich|already in Immich/.test(await dayBox(page, '2025-07-14').locator('.day-info').textContent()), 'Bereits importierte Tage werden markiert');
+  await waitPhase(page, /Ready to upload|already in Immich|Error/);
+  check(/already in Immich/.test(await dayBox(page, '2025-07-14').locator('.day-info').textContent()), 'already imported days are marked');
   const log2 = await page.textContent('#log');
-  check(/Abgleich: 5 von 8 Dateien schon in Immich|Matching: 5 of 8 files already in Immich/.test(log2) && !/Schnellabgleich nicht möglich|Quick check not possible/.test(log2),
-    'Schnellabgleich (Dateiname + Größe) erkennt die 5 importierten Dateien im echten Immich');
+  check(/Matching: 5 of 8 files already in Immich/.test(log2) && !/Quick check not possible/.test(log2),
+    'quick check (file name + size) detects the 5 imported files in the real Immich');
   await page.click('#sel-new');
-  check((await page.textContent('#s-sel')) === '3' && (await page.textContent('#s-new')) === '3', '„Nur neue“ wählt nur Tag 3 (Video + Foto + reines ARW)');
-  // Video-Kachel zeigt das Vorschaubild der Kamera (PRIVATE/M4ROOT/THMBNL/C0001T01.JPG)
+  check((await page.textContent('#s-sel')) === '3' && (await page.textContent('#s-new')) === '3', '"Only new" selects only day 3 (video + photo + ARW only)');
+  // the video tile shows the camera's preview (PRIVATE/M4ROOT/THMBNL/C0001T01.JPG)
   await dayBox(page, '2025-07-16').locator('.day-toggle').click();
   await page.waitForSelector('.day[data-day="2025-07-16"] .tile img', { timeout: 10000 });
   const rawTile = dayBox(page, '2025-07-16').locator('.tile', { hasText: 'ARW' });
-  check(await rawTile.count() === 1 && (await rawTile.locator('.cap i').textContent()) === 'ARW', 'Reines ARW als eigene Kachel');
+  check(await rawTile.count() === 1 && (await rawTile.locator('.cap i').textContent()) === 'ARW', 'ARW only as its own tile');
   await rawTile.locator('img').waitFor({ timeout: 10000 });
-  check(await rawTile.locator('img').count() === 1, 'Reines ARW zeigt das eingebettete Vorschaubild aus der RAW-Datei');
-  check(await dayBox(page, '2025-07-16').locator('.tile img.sdthumb').count() === 1, 'Video-Kachel nutzt das Sony-Vorschaubild von der SD-Karte (THMBNL)');
+  check(await rawTile.locator('img').count() === 1, 'ARW only shows the preview embedded in the RAW file');
+  check(await dayBox(page, '2025-07-16').locator('.tile img.sdthumb').count() === 1, 'video tile uses the Sony preview from the SD card (THMBNL)');
   await page.selectOption('#album-mode', 'perday');
-  check((await page.textContent('#album-hint')).includes('a6000-2025.07.16'), 'Album-pro-Tag-Vorschau: ' + (await page.textContent('#album-hint')));
-  // Tag 2 (schon importiert) dazunehmen, aber sein Albumfeld leeren -> kein Album für diesen Tag
+  check((await page.textContent('#album-hint')).includes('a6000-2025.07.16'), 'album per day preview: ' + (await page.textContent('#album-hint')));
+  // add day 2 (already imported), but clear its album field -> no album for that day
   await dayBox(page, '2025-07-15').locator('.day-cb').check();
   const day2Album = dayBox(page, '2025-07-15').locator('.day-album-name');
-  check(await day2Album.inputValue() === 'a6000-2025.07.15', 'Tag 2: automatischer Albumname vorbelegt');
+  check(await day2Album.inputValue() === 'a6000-2025.07.15', 'day 2: automatic album name prefilled');
   await day2Album.fill('');
-  check(await dayBox(page, '2025-07-15').locator('.day-album-auto').count() === 1, 'Geleertes Feld zeigt ↺ zum Zurücksetzen');
+  check(await dayBox(page, '2025-07-15').locator('.day-album-auto').count() === 1, 'cleared field shows ↺ to reset');
   await dayBox(page, '2025-07-15').locator('.day-album-auto').click();
-  check(await day2Album.inputValue() === 'a6000-2025.07.15', '↺ stellt den automatischen Namen wieder her');
+  check(await day2Album.inputValue() === 'a6000-2025.07.15', '↺ restores the automatic name');
   await day2Album.fill('');
-  check(!(await page.textContent('#album-hint')).includes('a6000-2025.07.15'), 'Geleerter Tag fehlt in der Albumliste: ' + (await page.textContent('#album-hint')));
-  // eigener Name nur für diesen Tag
-  await dayBox(page, '2025-07-16').locator('.day-album-name').fill('Ausflug Ostsee');
-  check((await page.textContent('#album-hint')).includes('Ausflug Ostsee'), 'Eigener Albumname am Tag übernommen: ' + (await page.textContent('#album-hint')));
+  check(!(await page.textContent('#album-hint')).includes('a6000-2025.07.15'), 'cleared day is missing from the album list: ' + (await page.textContent('#album-hint')));
+  // custom name only for this day
+  await dayBox(page, '2025-07-16').locator('.day-album-name').fill('Baltic Sea trip');
+  check((await page.textContent('#album-hint')).includes('Baltic Sea trip'), 'custom album name of the day applied: ' + (await page.textContent('#album-hint')));
   await page.click('#btn-upload');
-  await waitPhase(page, /Fertig|Abgebrochen|Done|Cancelled/);
-  check(/3 (hochgeladen|uploaded), 0 (doppelt|duplicates), 0 (Fehler|errors)/.test(await page.textContent('#phase')), 'Video + Foto + ARW hochgeladen: ' + (await page.textContent('#phase')));
+  await waitPhase(page, /Done|Cancelled/);
+  check(/3 uploaded, 0 duplicates, 0 errors/.test(await page.textContent('#phase')), 'video + photo + ARW uploaded: ' + (await page.textContent('#phase')));
   al = await albums();
-  const a2 = al.find((a) => a.albumName === 'Ausflug Ostsee');
-  check(a2 && a2.assetCount === 3, `Album pro Tag mit eigenem Namen „Ausflug Ostsee“ mit 3 Dateien (${a2 && a2.assetCount})`);
-  check(!al.some((a) => a.albumName === 'a6000-2025.07.16'), 'Kein zusätzliches Auto-Album für den umbenannten Tag');
-  check(!al.some((a) => a.albumName === 'a6000-2025.07.15' || a.albumName === ''), 'Geleertes Albumfeld: für Tag 2 wird kein Album angelegt');
-  check(!al.some((a) => a.albumName === 'a6000-2025.07.14'), 'Kein Album für abgewählte Tage');
+  const a2 = al.find((a) => a.albumName === 'Baltic Sea trip');
+  check(a2 && a2.assetCount === 3, `album per day with the custom name "Baltic Sea trip" with 3 files (${a2 && a2.assetCount})`);
+  check(!al.some((a) => a.albumName === 'a6000-2025.07.16'), 'no additional automatic album for the renamed day');
+  check(!al.some((a) => a.albumName === 'a6000-2025.07.15' || a.albumName === ''), 'cleared album field: no album is created for day 2');
+  check(!al.some((a) => a.albumName === 'a6000-2025.07.14'), 'no album for deselected days');
   const mp4 = (await allAssets()).find((a) => a.originalFileName === 'C0001.MP4');
-  check(mp4 && mp4.type === 'VIDEO', 'Video in Immich als VIDEO erkannt');
+  check(mp4 && mp4.type === 'VIDEO', 'video detected as VIDEO in Immich');
   const rawOnly = (await allAssets()).find((a) => a.originalFileName === 'DSC00006.ARW');
-  check(!!rawOnly, 'Reines ARW (ohne JPG) hochgeladen');
-  check(rawOnly && rawOnly.localDateTime.startsWith('2025-07-16T12:10:00'), `Reines ARW mit EXIF-Datum aus der RAW-Datei (${rawOnly && rawOnly.localDateTime})`);
+  check(!!rawOnly, 'ARW only (without JPG) uploaded');
+  check(rawOnly && rawOnly.localDateTime.startsWith('2025-07-16T12:10:00'), `ARW only with the EXIF date from the RAW file (${rawOnly && rawOnly.localDateTime})`);
   const stacks2 = await immich('GET', '/stacks');
-  check(stacks2.length === 1, `Reines ARW wird nicht gestapelt, nur das Paar (${stacks2.length} Stapel)`);
+  check(stacks2.length === 1, `ARW only is not stacked, only the pair (${stacks2.length} stacks)`);
 
-  // ---------------------------------------------------------- 3. Eigener Albumname für bereits importierten Tag
+  // ---------------------------------------------------------- 3. custom album name for an already imported day
   await page.click('#btn-reset');
   await openCard(page);
-  await waitPhase(page, /Bereit zum Hochladen|Ready to upload|schon in Immich|already in Immich|Fehler|Error/);
+  await waitPhase(page, /Ready to upload|already in Immich|Error/);
   await page.click('#sel-none');
-  check(await page.isDisabled('#btn-upload'), 'Ohne Auswahl ist „Hochladen“ gesperrt');
+  check(await page.isDisabled('#btn-upload'), 'without a selection "Upload" is disabled');
   await dayBox(page, '2025-07-14').locator('.day-cb').check();
   await page.selectOption('#album-mode', 'single');
-  await page.fill('#album', 'Urlaub Ostsee');
+  await page.fill('#album', 'Baltic Sea holiday');
   await page.waitForFunction(() => !document.getElementById('btn-upload').disabled);
   await page.click('#btn-upload');
-  await waitPhase(page, /Fertig|Abgebrochen|Done|Cancelled/);
+  await waitPhase(page, /Done|Cancelled/);
   al = await albums();
-  const a3 = al.find((a) => a.albumName === 'Urlaub Ostsee');
-  check(a3 && a3.assetCount === 2, `Eigener Albumname „Urlaub Ostsee“ mit den 2 Aufnahmen von Tag 1 (${a3 && a3.assetCount})`);
-  check((await allAssets()).length === 8, 'Keine doppelten Uploads in Immich');
-  check((await allAssets(KEYS.bob)).length === 0, 'Bobs Immich-Konto ist unberührt');
+  const a3 = al.find((a) => a.albumName === 'Baltic Sea holiday');
+  check(a3 && a3.assetCount === 2, `custom album name "Baltic Sea holiday" with the 2 shots of day 1 (${a3 && a3.assetCount})`);
+  check((await allAssets()).length === 8, 'no duplicate uploads in Immich');
+  check((await allAssets(KEYS.bob)).length === 0, 'Bob\'s Immich account is untouched');
 
   await browser.close();
-  console.log(failures ? `\n✘ ${failures} Prüfung(en) fehlgeschlagen` : '\n✔ Alle Prüfungen bestanden');
+  console.log(failures ? `\n✘ ${failures} check(s) failed` : '\n✔ All checks passed');
   process.exit(failures ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(2); });
