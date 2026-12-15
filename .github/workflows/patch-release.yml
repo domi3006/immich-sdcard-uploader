@@ -1,18 +1,18 @@
 name: Sicherheits-Patch-Release
 
-# Baut das NEUESTE Release (z. B. v1.0.0) wöchentlich mit den aktuellen Sicherheitsupdates neu.
-# Hat sich am Paketstand etwas geändert, wird es nach allen Tests als nächste Patch-Version
-# veröffentlicht (v1.0.1: Images 1.0.1, 1.0 und 1, Git-Tag und GitHub-Release). Der Code bleibt der
-# des Releases – neue Funktionen von main kommen nur über ein normales Release.
+# Rebuilds the LATEST release (e.g. v1.0.0) weekly with the current security updates.
+# If the package state changed, it is published as the next patch version after all tests
+# (v1.0.1: images 1.0.1, 1.0 and 1, git tag and GitHub release). The code stays that of the
+# release – new features from main only come with a regular release.
 #
-# Im Pull Request (Änderung an diesem Workflow) und mit dry_run läuft alles außer dem Veröffentlichen.
+# In a pull request (change to this workflow) and with dry_run everything runs except publishing.
 on:
   schedule:
     - cron: '23 5 * * 1'
   workflow_dispatch:
     inputs:
       dry_run:
-        description: Nur prüfen und testen, nichts veröffentlichen
+        description: Only check and test, publish nothing
         type: boolean
         default: false
   pull_request:
@@ -31,7 +31,7 @@ env:
 
 jobs:
   prepare:
-    name: Patch nötig?
+    name: Patch needed?
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -44,26 +44,26 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: ci
-      - name: Neuestes Release und nächste Patch-Version
+      - name: Latest release and next patch version
         id: ver
         run: |
           tags=$(git ls-remote --tags --refs "https://github.com/${GITHUB_REPOSITORY}.git" 'v*' | sed 's|.*refs/tags/||')
           tag=$(echo "$tags" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
-          [ -n "$tag" ] || { echo "Noch kein Release vorhanden"; exit 1; }
+          [ -n "$tag" ] || { echo "No release yet"; exit 1; }
           IFS=. read -r major minor patch <<<"${tag#v}"
           next="v${major}.${minor}.$((patch + 1))"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "next=$next" >> "$GITHUB_OUTPUT"
-          echo "Neuestes Release: $tag → Kandidat: $next"
+          echo "Latest release: $tag → candidate: $next"
       - uses: actions/checkout@v4
         with:
           ref: ${{ steps.ver.outputs.tag }}
           path: src
-      - name: Release mit Sicherheitsupdates bauen (amd64)
+      - name: Build the release with security updates (amd64)
         run: |
           cat ci/.github/patch-release/security-updates.Dockerfile >> src/Dockerfile
           docker build --build-arg SECURITY_UPDATES=$(date +%F) -t sdu:candidate src
-      - name: Paketstand mit dem veröffentlichten Release vergleichen
+      - name: Compare the package state with the published release
         id: diff
         run: |
           old="${REGISTRY}/${IMAGE_NAME}:${{ steps.ver.outputs.tag }}"
@@ -71,34 +71,34 @@ jobs:
           if docker pull -q "$old" >/dev/null; then
             ci/.github/patch-release/fingerprint.sh "$old" > old.txt
           else
-            echo "Veröffentlichtes Image $old nicht gefunden – baue neu"; : > old.txt
+            echo "Published image $old not found – rebuilding"; : > old.txt
           fi
           ci/.github/patch-release/fingerprint.sh sdu:candidate > new.txt
           if diff old.txt new.txt > changes.diff; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "Keine neuen Updates – kein Patch-Release nötig." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "No new updates – no patch release needed." | tee -a "$GITHUB_STEP_SUMMARY"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
             {
-              echo "## Neue Paketstände für ${{ steps.ver.outputs.next }}"
+              echo "## New package versions for ${{ steps.ver.outputs.next }}"
               echo '```diff'; cat changes.diff; echo '```'
             } | tee -a "$GITHUB_STEP_SUMMARY"
           fi
-      - name: Kandidat prüfen (Trivy, behebbare HIGH/CRITICAL brechen ab)
+      - name: Check the candidate (Trivy, fixable HIGH/CRITICAL fail)
         if: steps.diff.outputs.changed == 'true'
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
             ghcr.io/aquasecurity/trivy:0.77.0 image --scanners vuln -q \
             --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 sdu:candidate
-      - name: Release-Notizen
+      - name: Release notes
         if: steps.diff.outputs.changed == 'true'
         run: |
           {
-            echo "Sicherheits-Patch für **${{ steps.ver.outputs.tag }}**: aktuelle Sicherheitsupdates des Basis-Images, automatisch gebaut und getestet."
+            echo "Security patch for **${{ steps.ver.outputs.tag }}**: current security updates of the base image, built and tested automatically."
             echo
-            echo "Der Code ist unverändert gegenüber ${{ steps.ver.outputs.tag }}. Image: \`${REGISTRY}/${IMAGE_NAME}:${{ steps.ver.outputs.next }}\` (bzw. \`:$(echo ${{ steps.ver.outputs.next }} | sed -E 's/^v([0-9]+\.[0-9]+).*/\1/')\`)."
+            echo "The code is unchanged from ${{ steps.ver.outputs.tag }}. Image: \`${REGISTRY}/${IMAGE_NAME}:${{ steps.ver.outputs.next }}\` (or \`:$(echo ${{ steps.ver.outputs.next }} | sed -E 's/^v([0-9]+\.[0-9]+).*/\1/')\`)."
             echo
-            echo "<details><summary>Geänderte Pakete</summary>"
+            echo "<details><summary>Changed packages</summary>"
             echo
             echo '```diff'; cat changes.diff; echo '```'
             echo "</details>"
@@ -122,7 +122,7 @@ jobs:
       matrix:
         suite: [mock, immich, authentik, traefik]
     steps:
-      # Tests und Code des Releases, Image mit Sicherheitsupdates
+      # Tests and code of the release, image with security updates
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.prepare.outputs.tag }}
@@ -130,12 +130,12 @@ jobs:
         with:
           path: ci
           sparse-checkout: .github/patch-release
-      - name: Sicherheits-Patch an das Dockerfile anhängen
+      - name: Append the security patch to the Dockerfile
         run: cat ci/.github/patch-release/security-updates.Dockerfile >> Dockerfile
       - uses: ./.github/actions/e2e-setup
         with:
           card-tools: ${{ matrix.suite == 'immich' }}
-      - name: Testlauf
+      - name: Test run
         working-directory: test
         run: |
           case "${{ matrix.suite }}" in
@@ -147,7 +147,7 @@ jobs:
           esac
 
   release:
-    name: Veröffentlichen
+    name: Publish
     needs: [prepare, tests]
     if: >-
       needs.prepare.outputs.changed == 'true' &&
@@ -167,12 +167,12 @@ jobs:
         with:
           path: ci
           sparse-checkout: .github/patch-release
-      - name: Sicherheits-Patch an das Dockerfile anhängen
+      - name: Append the security patch to the Dockerfile
         run: cat ci/.github/patch-release/security-updates.Dockerfile >> Dockerfile
-      - name: Gibt es die Version schon?
+      - name: Does the version exist already?
         run: |
           if git ls-remote --exit-code --tags origin "refs/tags/${{ needs.prepare.outputs.next }}" >/dev/null; then
-            echo "${{ needs.prepare.outputs.next }} existiert bereits"; exit 1
+            echo "${{ needs.prepare.outputs.next }} already exists"; exit 1
           fi
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
@@ -181,12 +181,12 @@ jobs:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Image-Tags bestimmen
+      - name: Determine image tags
         id: tags
         run: |
           v="${{ needs.prepare.outputs.next }}"; v="${v#v}"
           list="${REGISTRY}/${IMAGE_NAME}:${v},${REGISTRY}/${IMAGE_NAME}:${v%.*}"
-          # :1 nur, wenn dieses Release das neueste der Hauptversion ist (bei 0.x gibt es kein :0)
+          # :1 only if this release is the latest of its major version (there is no :0 for 0.x)
           major="${v%%.*}"
           newest=$(git tag -l "v${major}.*" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
           if [ "$major" != 0 ] && [ "$newest" = "${{ needs.prepare.outputs.tag }}" ]; then
@@ -194,7 +194,7 @@ jobs:
           fi
           echo "list=$list" >> "$GITHUB_OUTPUT"
           echo "date=$(date +%F)" >> "$GITHUB_OUTPUT"
-      - name: Bauen und veröffentlichen (amd64 + arm64)
+      - name: Build and publish (amd64 + arm64)
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -210,7 +210,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: release-notes
-      - name: Git-Tag und GitHub-Release anlegen
+      - name: Create the git tag and GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Gibt den Paketstand eines Images aus (Python-Version, Debian- und Python-Pakete), sortiert.
-# Unterscheidet sich der Stand zweier Images, gibt es neue Updates.
+# Prints the package state of an image (Python version, Debian and Python packages), sorted.
+# If the state of two images differs, there are new updates.
 set -euo pipefail
 docker run --rm --entrypoint sh "$1" -c '
   python -V 2>&1

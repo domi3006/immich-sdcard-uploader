@@ -1,14 +1,14 @@
 name: Docker-Image
 
-# Jeder Pull Request gegen main durchläuft ALLE Tests. main ist geschützt:
-# Änderungen nur per Pull Request, Zusammenführen erst wenn alle Prüfungen grün sind.
+# Every pull request against main runs ALL tests. main is protected:
+# changes only through pull requests, merging only when all checks are green.
 on:
   push:
     branches: [main]
     tags: ['v*']
   pull_request:
     branches: [main]
-  # Wöchentlich neu bauen: bringt Sicherheitsupdates des Basis-Images ins latest-Image
+  # Rebuild weekly: brings security updates of the base image into the latest image
   schedule:
     - cron: '17 3 * * 1'
   workflow_dispatch:
@@ -33,7 +33,7 @@ jobs:
           python-version: '3.12'
           cache: pip
           cache-dependency-path: backend/requirements-dev.txt
-      - name: pytest (Backend)
+      - name: pytest (backend)
         working-directory: backend
         run: |
           pip install -r requirements-dev.txt
@@ -57,7 +57,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/e2e-setup
-      - name: Mock-Immich v2/v3, Passwort, Mock-OIDC (Android-Emulation)
+      - name: Mock Immich v2/v3, password, mock OIDC (Android emulation)
         working-directory: test
         run: SKIP_BUILD=1 ./run-tests.sh
 
@@ -70,7 +70,7 @@ jobs:
       - uses: ./.github/actions/e2e-setup
         with:
           card-tools: 'true'
-      - name: Echtes Immich mit simulierter a6000-Karte
+      - name: Real Immich with a simulated a6000 card
         working-directory: test
         run: SKIP_BUILD=1 ./run-immich-test.sh
 
@@ -81,7 +81,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/e2e-setup
-      - name: Echtes authentik (Login, Gruppen, Einstellungen, Logout)
+      - name: Real authentik (sign-in, groups, settings, sign-out)
         working-directory: test
         run: SKIP_BUILD=1 ./run-authentik-test.sh
 
@@ -92,9 +92,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/e2e-setup
-      - name: Testhostnamen eintragen
+      - name: Add test host names
         run: echo '127.0.0.1 labels.localhost file.localhost' | sudo tee -a /etc/hosts
-      - name: Traefik v3 (Labels + dynamic-Datei, Upload-Timeout)
+      - name: Traefik v3 (labels + dynamic file, upload timeout)
         working-directory: test
         run: SKIP_BUILD=1 ./run-traefik-test.sh
 
@@ -112,7 +112,7 @@ jobs:
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
 
-      - name: Bei GHCR anmelden
+      - name: Log in to GHCR
         if: github.event_name != 'pull_request'
         uses: docker/login-action@v3
         with:
@@ -120,7 +120,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Tags und Labels bestimmen
+      - name: Determine tags and labels
         id: meta
         uses: docker/metadata-action@v5
         with:
@@ -133,11 +133,11 @@ jobs:
             type=sha,format=short
             type=ref,event=pr
 
-      - name: Datum für Sicherheitsupdates
+      - name: Date for security updates
         id: day
         run: echo "date=$(date +%F)" >> "$GITHUB_OUTPUT"
 
-      - name: Bauen (amd64 + arm64), auf main/Tags pushen
+      - name: Build (amd64 + arm64), push on main/tags
         uses: docker/build-push-action@v6
         with:
           context: .

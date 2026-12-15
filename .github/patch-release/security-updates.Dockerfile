@@ -1,7 +1,7 @@
 
-# ---------- Sicherheits-Patch (angehängt von .github/workflows/patch-release.yml) ----------
-# Spielt die aktuellen Debian-Sicherheitsupdates ein und entfernt pip – auch für Releases,
-# deren Dockerfile das selbst noch nicht kann. Der Code des Releases bleibt unverändert.
+# ---------- security patch (appended by .github/workflows/patch-release.yml) ----------
+# Applies the current Debian security updates and removes pip – also for releases whose
+# Dockerfile cannot do that itself yet. The release's code stays unchanged.
 USER root
 ARG SECURITY_UPDATES=yes
 RUN if [ "$SECURITY_UPDATES" != none ]; then \

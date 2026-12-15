@@ -1,8 +1,8 @@
-name: E2E-Umgebung
-description: Node, Playwright mit Chromium und das Uploader-Image für die E2E-Tests
+name: E2E environment
+description: Node, Playwright with Chromium and the uploader image for the E2E tests
 inputs:
   card-tools:
-    description: Python (Pillow, piexif) und ffmpeg für die simulierte SD-Karte installieren
+    description: Install Python (Pillow, piexif) and ffmpeg for the simulated SD card
     default: 'false'
 runs:
   using: composite
@@ -10,7 +10,7 @@ runs:
     - uses: actions/setup-node@v4
       with:
         node-version: 22
-    - name: Playwright installieren
+    - name: Install Playwright
       shell: bash
       working-directory: test
       run: |
@@ -20,14 +20,14 @@ runs:
       if: inputs.card-tools == 'true'
       with:
         python-version: '3.12'
-    - name: Werkzeuge für die Testkarte
+    - name: Tools for the test card
       if: inputs.card-tools == 'true'
       shell: bash
       run: |
         sudo apt-get update -qq
         sudo apt-get install -y -qq ffmpeg >/dev/null
         pip install --quiet pillow piexif
-    - name: Uploader-Image bauen
+    - name: Build the uploader image
       shell: bash
       working-directory: test
       run: ./build-image.sh
