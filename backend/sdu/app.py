@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Dominik Laton
+# SPDX-License-Identifier: MIT
 """Immich SD card uploader – web/proxy server (Starlette).
 
 Modes:

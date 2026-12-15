@@ -1,2 +1,4 @@
+# SPDX-FileCopyrightText: 2026 Dominik Laton
+# SPDX-License-Identifier: MIT
 -r requirements.txt
 pytest==9.2.0

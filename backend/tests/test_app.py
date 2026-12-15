@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Dominik Laton
+# SPDX-License-Identifier: MIT
 """HTTP behavior of the server with a simulated Immich (httpx MockTransport)."""
 import base64
 import json

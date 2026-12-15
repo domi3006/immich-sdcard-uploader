@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Dominik Laton
+# SPDX-License-Identifier: MIT
 """Persistent user settings (JSON in the data volume), API keys encrypted with AES-256-GCM.
 
 The file format is compatible with the earlier Node.js version: existing users.json and

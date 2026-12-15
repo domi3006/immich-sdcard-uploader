@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Dominik Laton
+# SPDX-License-Identifier: MIT
 """Sessions (HMAC-signed cookies) and OpenID Connect login (e.g. authentik).
 
 Authorization code flow with PKCE, confidential client. The ID token comes directly from the token
