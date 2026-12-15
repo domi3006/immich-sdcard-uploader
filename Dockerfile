@@ -1,27 +1,27 @@
 # syntax=docker/dockerfile:1
-# ---------- 1. React-Oberfläche bauen ----------
+# ---------- 1. build the React user interface ----------
 FROM --platform=$BUILDPLATFORM node:22-alpine AS web
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
-# Optionales CA-Zertifikat für Builds hinter einem TLS-Proxy: --secret id=ca_bundle,src=…
+# Optional CA certificate for builds behind a TLS proxy: --secret id=ca_bundle,src=…
 RUN --mount=type=secret,id=ca_bundle,required=false \
     if [ -s /run/secrets/ca_bundle ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca_bundle; fi; \
     npm ci --no-audit --no-fund
 COPY web/ ./
 RUN npm run build
 
-# ---------- 2. Python-Laufzeit ----------
+# ---------- 2. Python runtime ----------
 FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
     PORT=3000 DATA_DIR=/data STATIC_DIR=/app/static
 WORKDIR /app
 COPY backend/requirements.txt ./
-# Wechselt der Wert (CI: Tagesdatum), läuft der folgende Schritt trotz Build-Cache neu.
-# "none" überspringt die Updates (nur für Umgebungen ohne Zugriff auf deb.debian.org).
+# When the value changes (CI: the current date), the next step runs again despite the build cache.
+# "none" skips the updates (only for environments without access to deb.debian.org).
 ARG SECURITY_UPDATES=yes
-# Sicherheitsupdates des Basis-Images einspielen (z. B. glibc, OpenSSL), auch wenn das offizielle
-# Image noch nicht neu gebaut wurde. pip wird nach der Installation entfernt: zur Laufzeit nicht
-# gebraucht, und damit entfallen auch dessen Schwachstellen im fertigen Image.
+# Apply the base image's security updates (e.g. glibc, OpenSSL), even if the official image has
+# not been rebuilt yet. pip is removed after the installation: it is not needed at runtime, which
+# also removes its vulnerabilities from the final image.
 RUN --mount=type=secret,id=ca_bundle,required=false \
     if [ -s /run/secrets/ca_bundle ]; then export PIP_CERT=/run/secrets/ca_bundle; fi; \
     if [ "$SECURITY_UPDATES" != none ]; then \
