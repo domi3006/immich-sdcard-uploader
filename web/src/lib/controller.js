@@ -410,7 +410,6 @@ function releaseWakeLock() {
   try { wakeLock?.release(); } catch { /* egal */ }
   wakeLock = null;
 }
-export const wakeLockLost = () => busy.get() && !wakeLock;
 export { requestWakeLock };
 
 /** Startet den Upload. album = {mode, name, prefix}. Liefert die Anzahl Fehler. */
