@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Dominik Laton
+# SPDX-License-Identifier: MIT
 name: E2E environment
 description: Node, Playwright with Chromium and the uploader image for the E2E tests
 inputs:

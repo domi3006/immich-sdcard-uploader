@@ -1,4 +1,6 @@
 
+# SPDX-FileCopyrightText: 2026 Dominik Laton
+# SPDX-License-Identifier: MIT
 # ---------- security patch (appended by .github/workflows/patch-release.yml) ----------
 # Applies the current Debian security updates and removes pip – also for releases whose
 # Dockerfile cannot do that itself yet. The release's code stays unchanged.
