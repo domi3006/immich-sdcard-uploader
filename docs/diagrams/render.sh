@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Dominik Laton
+# SPDX-License-Identifier: MIT
 # Renders every Mermaid source (*.mmd) in this folder to a PNG next to it.
 # The PNGs are committed because not every Markdown viewer (e.g. the GitHub
 # mobile app) renders Mermaid. Run after changing a .mmd file.
