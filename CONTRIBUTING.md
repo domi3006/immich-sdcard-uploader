@@ -8,17 +8,25 @@ described in the [README](README.md).
 One container with a **React user interface** (Vite) and a **Python backend** (Starlette/uvicorn,
 httpx).
 
-```
-[SD card] → OTG reader → Android Chrome ──HTTPS──► sd-uploader (Docker) ──► the user's Immich
-                                │                         ▲
-                                └───── login ──► authentik (OIDC)
-```
+![System overview](docs/diagrams/architecture.png)
 
 - **Browser:** reads the SD card (File System Access API or `<input type=file>`), shows the
   preview and drives matching, upload, stacks and albums (`web/src/lib/controller.js`).
 - **Backend:** sign-in (OIDC), user settings and a thin proxy to Immich under `/app/*`. The API
   key never leaves the server. Uploads are streamed to Immich 1:1 without buffering.
 - **Docker:** multi-stage build (`node:22-alpine` builds the frontend, `python:3.12-slim` runs it).
+
+### Module dependencies
+
+Frontend (`web/src`): the components only talk to the controller and the stores; all access to
+the SD card, the backend and the worker goes through `lib/`. The edges from the components to
+`lib/store.js` are left out for readability.
+
+![Frontend module dependencies](docs/diagrams/frontend-modules.png)
+
+Backend (`backend/sdu`):
+
+![Backend module dependencies](docs/diagrams/backend-modules.png)
 
 ### Backend endpoints
 
@@ -33,6 +41,16 @@ httpx).
 | `/auth/*` | OIDC login, callback, logout |
 
 ## Technical details
+
+### Flow at a glance
+
+From choosing the card to the finished albums:
+
+![Upload flow](docs/diagrams/upload-flow.png)
+
+Sign-in in multi-user mode:
+
+![Sign-in flow](docs/diagrams/sign-in-flow.png)
 
 ### Reading the SD card
 
@@ -116,6 +134,11 @@ The scripts build the image once via `test/build-image.sh` (`SKIP_BUILD=1` uses 
 one). Behind a TLS proxy: `CA_BUNDLE=/path/ca.crt ./build-image.sh`.
 `SCREENSHOT=1 ./run-immich-test.sh` renews the README's preview image `docs/screen-preview.png`.
 
+The diagrams in this file are rendered from the Mermaid sources in `docs/diagrams/*.mmd`. After
+changing a source, run `docs/diagrams/render.sh` and commit the updated PNG together with it
+(the PNGs are committed because not every Markdown viewer, e.g. the GitHub mobile app, renders
+Mermaid).
+
 ## Contributions: pull requests only
 
 - `main` is protected, direct pushes are blocked (for admins as well).
@@ -153,6 +176,8 @@ mock Immich, real Immich, real authentik, Traefik) and then builds the image for
 and `linux/arm64`. On pushes to `main` and tags `v*` it is published to
 `ghcr.io/domi3006/immich-sdcard-uploader` (`latest`, version number, `sha-…`). Pull requests are
 only built.
+
+![CI and releases](docs/diagrams/ci-and-releases.png)
 
 A new GHCR package is private at first: set it to "Public" under *GitHub → Packages → Package
 settings*.
