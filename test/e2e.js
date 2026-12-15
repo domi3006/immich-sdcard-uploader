@@ -102,18 +102,18 @@ async function waitPhase(page, re, timeout = 120000) {
     const ua = await page.evaluate(() => navigator.userAgent);
     check(/Android/.test(ua), 'Android-Chrome-Emulation aktiv');
     await page.setInputFiles('#in-files', [...dcim, junk]);
-    let ph = await waitPhase(page, /Bereit zum Hochladen|Fehler/);
-    check(ph.includes('Bereit'), 'Analyse abgeschlossen: ' + ph);
+    let ph = await waitPhase(page, /Bereit zum Hochladen|Ready to upload|Fehler|Error/);
+    check(/Bereit|Ready/.test(ph), 'Analyse abgeschlossen: ' + ph);
     check(await page.textContent('#s-found') === '5', '5 Dateien erkannt (txt ignoriert)');
     check(await page.textContent('#s-new') === '5', '5 neu');
     check(await page.inputValue('#album-mode') === 'perday', 'Standard: ein Album pro Aufnahmetag');
     const dayAlbums = await page.$$eval('.day-album-name', (els) => els.map((e) => e.value));
     const dayCount = await page.locator('.day').count();
-    check(dayAlbums.length === dayCount && dayAlbums.every((n) => /^kamera-2026\.07\.\d\d$/.test(n)),
+    check(dayAlbums.length === dayCount && dayAlbums.every((n) => /^(kamera|camera)-2026\.07\.\d\d$/.test(n)),
       `Jeder Tag hat einen automatischen Albumnamen mit ALBUM_PREFIX: ${dayAlbums.join(', ')}`);
     await page.click('#btn-upload');
-    ph = await waitPhase(page, /Fertig|Abgebrochen/);
-    check(/5 hochgeladen, 0 doppelt, 0 Fehler/.test(ph), 'Upload: ' + ph);
+    ph = await waitPhase(page, /Fertig|Abgebrochen|Done|Cancelled/);
+    check(/5 (hochgeladen|uploaded), 0 (doppelt|duplicates), 0 (Fehler|errors)/.test(ph), 'Upload: ' + ph);
     const st = await mock('/__state');
     check(st.assets.length === 5, `Mock-Immich hat 5 Assets (${st.assets.length})`);
     const names = st.assets.map((a) => a.filename).sort();
@@ -140,8 +140,8 @@ async function waitPhase(page, re, timeout = 120000) {
   {
     const { ctx, page } = await newPage(browser, APP_URL);
     await page.setInputFiles('#in-files', dcim);
-    const ph = await waitPhase(page, /Bereit|schon in Immich|Fehler/);
-    check(ph.includes('Alles schon in Immich'), 'Zweiter Durchlauf erkennt alles als vorhanden: ' + ph);
+    const ph = await waitPhase(page, /Bereit|Ready|schon in Immich|already in Immich|Fehler|Error/);
+    check(/Alles schon in Immich|Everything already in Immich/.test(ph), 'Zweiter Durchlauf erkennt alles als vorhanden: ' + ph);
     check(await page.textContent('#s-dup') === '5', '5 als Duplikat markiert');
     const uploads = (await mock('/__state')).requests.filter((r) => r.path === '/api/assets' && r.method === 'POST').length;
     check(uploads === 5, 'Keine erneuten Uploads gesendet');
@@ -179,12 +179,12 @@ async function waitPhase(page, re, timeout = 120000) {
       window.showDirectoryPicker = async () => wrap(root);
     }, rels);
     await page.click('#btn-dir');
-    let ph = await waitPhase(page, /Bereit zum Hochladen|schon in Immich|Fehler/, 300000);
+    let ph = await waitPhase(page, /Bereit zum Hochladen|Ready to upload|schon in Immich|already in Immich|Fehler|Error/, 300000);
     check(await page.textContent('#s-found') === '6', `6 Dateien gefunden (Thumbnail/txt übersprungen): ${await page.textContent('#s-found')}`);
     check(await page.textContent('#s-new') === '1' && await page.textContent('#s-dup') === '5', 'nur das Video ist neu');
     await page.click('#btn-upload');
-    ph = await waitPhase(page, /Fertig|Abgebrochen/, 300000);
-    check(/1 hochgeladen, 0 doppelt, 0 Fehler/.test(ph), 'Großes Video (300 MB) hochgeladen: ' + ph);
+    ph = await waitPhase(page, /Fertig|Abgebrochen|Done|Cancelled/, 300000);
+    check(/1 (hochgeladen|uploaded), 0 (doppelt|duplicates), 0 (Fehler|errors)/.test(ph), 'Großes Video (300 MB) hochgeladen: ' + ph);
     const st = await mock('/__state');
     const v = st.assets.find((a) => a.filename === 'C0001.MP4');
     check(v && v.size === fs.statSync(bigVideo).size && v.checksum === sha1(fs.readFileSync(bigVideo)), 'Video vollständig und unverändert angekommen');
@@ -203,14 +203,14 @@ async function waitPhase(page, re, timeout = 120000) {
     await mock('/__config', { method: 'POST', body: JSON.stringify({ search: false }) });
     const extra = mk('DCIM/101MSDCF/DSC00100.JPG', 250_000);
     await page.setInputFiles('#in-files', [extra, dcim[0]]);
-    let ph = await waitPhase(page, /Bereit zum Hochladen|Fehler/);
+    let ph = await waitPhase(page, /Bereit zum Hochladen|Ready to upload|Fehler|Error/);
     check(await page.textContent('#s-new') === '1' && await page.textContent('#s-dup') === '1', 'JS-SHA-1 im Worker erkennt Duplikat korrekt');
-    check(/Schnellabgleich nicht möglich/.test(await page.textContent('#log')), 'Rückfall auf Prüfsummen wird gemeldet');
+    check(/Schnellabgleich nicht möglich|Quick check not possible/.test(await page.textContent('#log')), 'Rückfall auf Prüfsummen wird gemeldet');
     await page.selectOption('#album-mode', 'single');
     await page.fill('#album', 'Urlaub');
     await page.click('#btn-upload');
-    ph = await waitPhase(page, /Fertig|Abgebrochen/);
-    check(/1 hochgeladen/.test(ph), 'Upload ohne HTTPS funktioniert: ' + ph);
+    ph = await waitPhase(page, /Fertig|Abgebrochen|Done|Cancelled/);
+    check(/1 (hochgeladen|uploaded)/.test(ph), 'Upload ohne HTTPS funktioniert: ' + ph);
     const st = await mock('/__state');
     const al = st.albums.find((a) => a.albumName === 'Urlaub');
     check(al && al.assetIds.length === 2, 'Neues Album „Urlaub“ mit neuem + vorhandenem Bild');
