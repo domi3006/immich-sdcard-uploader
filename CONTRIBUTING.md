@@ -266,6 +266,15 @@ test/                     Mock Immich, mock OIDC, authentik setup, E2E tests
 
 ## Licenses
 
-The project is licensed under the [MIT License](LICENSE). During the build, Vite writes the
+The project is licensed under the [MIT License](LICENSE). Every source file starts with
+[SPDX](https://spdx.dev/learn/handling-license-info/) headers in its comment syntax; add them to
+new files as well (JSON files and images have none):
+
+```text
+SPDX-FileCopyrightText: 2026 Dominik Laton
+SPDX-License-Identifier: MIT
+```
+
+During the build, Vite writes the
 license texts of the bundled libraries to `THIRD-PARTY-LICENSES.md` (`build.license` in
 `web/vite.config.js`); the backend serves the file as `text/plain`.
