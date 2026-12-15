@@ -1,12 +1,12 @@
-# Beispiel: SD-Uploader hinter Traefik v3, konfiguriert über Docker-Labels.
+# Example: SD uploader behind Traefik v3, configured via Docker labels.
 #
-#   cp ../../.env.example .env && nano .env      # PUBLIC_URL=https://sd.example.com usw.
+#   cp ../../.env.example .env && nano .env      # PUBLIC_URL=https://sd.example.com etc.
 #   docker compose -f docker-compose.labels.yml up -d
 #
-# Voraussetzungen in Traefik (statische Konfiguration, siehe traefik.example.yml):
-#   - Docker-Provider aktiv, Entrypoint "websecure" (:443) mit Zertifikats-Resolver "letsencrypt"
-#   - readTimeout des Entrypoints hochgesetzt (Standard 60 s bricht große Video-Uploads ab!)
-# Anpassen: Hostname, Netzwerkname "proxy", Entrypoint- und Resolver-Namen.
+# Requirements in Traefik (static configuration, see traefik.example.yml):
+#   - Docker provider enabled, entrypoint "websecure" (:443) with certificate resolver "letsencrypt"
+#   - readTimeout of the entrypoint raised (the default of 60 s aborts large video uploads!)
+# Adjust: host name, network name "proxy", entrypoint and resolver names.
 name: immich-sd-uploader
 
 services:
@@ -19,10 +19,10 @@ services:
       - sdu-data:/data
     networks:
       - proxy
-      # Läuft Immich auf demselben Host, zusätzlich dessen Netz verbinden,
-      # dann funktioniert in den Einstellungen z. B. http://immich_server:2283
+      # If Immich runs on the same host, also connect its network,
+      # then e.g. http://immich_server:2283 works in the settings
       # - immich
-    # Kein "ports:" nötig – Traefik erreicht den Container über das Netz "proxy".
+    # No "ports:" needed – Traefik reaches the container via the "proxy" network.
     labels:
       - traefik.enable=true
       - traefik.docker.network=proxy
@@ -32,8 +32,8 @@ services:
       - traefik.http.routers.sd-uploader.tls.certresolver=letsencrypt
       - traefik.http.routers.sd-uploader.middlewares=sd-uploader-headers
       - traefik.http.services.sd-uploader.loadbalancer.server.port=3000
-      # Sicherheits-Header. KEINE buffering-Middleware verwenden: sie würde jedes Video
-      # komplett zwischenspeichern bzw. an ihrem Größenlimit abweisen.
+      # Security headers. Do NOT use a buffering middleware: it would buffer every video
+      # completely or reject it at its size limit.
       - traefik.http.middlewares.sd-uploader-headers.headers.stsSeconds=31536000
       - traefik.http.middlewares.sd-uploader-headers.headers.contentTypeNosniff=true
       - traefik.http.middlewares.sd-uploader-headers.headers.referrerPolicy=same-origin

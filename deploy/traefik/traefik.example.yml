@@ -1,5 +1,5 @@
-# Ausschnitt der STATISCHEN Traefik-Konfiguration (traefik.yml), die der Uploader braucht.
-# Nur die relevanten Teile – in die vorhandene Konfiguration übernehmen.
+# Excerpt of the STATIC Traefik configuration (traefik.yml) that the uploader needs.
+# Only the relevant parts – merge them into your existing configuration.
 entryPoints:
   web:
     address: ":80"
@@ -12,17 +12,17 @@ entryPoints:
     address: ":443"
     transport:
       respondingTimeouts:
-        # WICHTIG: Traefik v3 bricht Anfragen standardmäßig nach 60 s ab ("readTimeout: 60s").
-        # Ein Video per Mobilfunk/WLAN hochzuladen dauert oft länger. 0 = kein Limit;
-        # alternativ einen großzügigen Wert wie 2h. Gilt für alle Router dieses Entrypoints.
+        # IMPORTANT: by default Traefik v3 aborts requests after 60 s ("readTimeout: 60s").
+        # Uploading a video over mobile data/Wi-Fi often takes longer. 0 = no limit;
+        # alternatively a generous value such as 2h. Applies to all routers of this entrypoint.
         readTimeout: 0
 
 providers:
   docker:
-    exposedByDefault: false   # nur Container mit traefik.enable=true
+    exposedByDefault: false   # only containers with traefik.enable=true
     network: proxy
   file:
-    directory: /etc/traefik/dynamic   # hier liegt dynamic/sd-uploader.yml
+    directory: /etc/traefik/dynamic   # dynamic/sd-uploader.yml goes here
     watch: true
 
 certificatesResolvers:
