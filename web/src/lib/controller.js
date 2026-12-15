@@ -396,7 +396,7 @@ async function stackPairs(uploadedNow) {
       stacked++;
     } catch (e) {
       logLine(`Stack ${s.title}: ${e.message}`, 'warn');
-      if (e.status === 502 && /Recht|permission/.test(e.message)) return; // missing permission: do not repeat for every pair
+      if (e.status === 502 && /permission/.test(e.message)) return; // missing permission: do not repeat for every pair
     }
   }
   if (stacked) logLine(`${stacked} RAW+JPG pair${stacked === 1 ? '' : 's'} stacked in Immich`, 'ok');
