@@ -133,6 +133,20 @@ Pull Requests werden nur gebaut.
 Ein neues GHCR-Paket ist zunächst privat: unter *GitHub → Packages → Package settings* auf
 „Public“ stellen.
 
+## Sicherheits-Scan
+
+`.github/workflows/security.yml` läuft bei jedem Pull Request, auf `main` und täglich:
+
+- `pip-audit` für `backend/requirements*.txt`, `npm audit --audit-level=moderate` für `web/`
+- Trivy für das gebaute Image: bricht bei **behebbaren** HIGH/CRITICAL-Funden ab; die Zusammenfassung
+  des Laufs listet alle HIGH/CRITICAL-Funde, auch die ohne verfügbare Korrektur.
+
+Das Dockerfile spielt beim Bauen die Sicherheitsupdates des Debian-Basis-Images ein
+(`ARG SECURITY_UPDATES`, in CI das Tagesdatum, damit der Build-Cache den Schritt täglich erneuert;
+schlägt `apt-get update` fehl, bricht der Build ab). `pip` wird danach aus dem Image entfernt.
+`docker.yml` baut `latest` zusätzlich wöchentlich neu. Ohne Zugriff auf `deb.debian.org`:
+`SECURITY_UPDATES=none ./build-image.sh`.
+
 ## Releases
 
 Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/): `vMAJOR.MINOR.PATCH`.
