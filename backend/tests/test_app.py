@@ -1,4 +1,4 @@
-"""HTTP-Verhalten des Servers mit einem nachgebildeten Immich (httpx MockTransport)."""
+"""HTTP behavior of the server with a simulated Immich (httpx MockTransport)."""
 import base64
 import json
 
@@ -26,7 +26,7 @@ def fake_immich(request: httpx.Request) -> httpx.Response:
     if p == "/api/search/metadata":
         q = json.loads(request.content)
         assert q["withExif"] is True and q["withDeleted"] is True and q["size"] == 1000
-        # zwei Seiten: auf Seite 2 liegt der Treffer mit gleichem Namen UND gleicher Größe
+        # two pages: page 2 holds the hit with the same name AND the same size
         items = {
             1: [{"id": "x1", "originalFileName": "DSC1.JPG", "exifInfo": {"fileSizeInByte": 999}, "isTrashed": False}],
             2: [{"id": "x2", "originalFileName": "DSC1.JPG", "exifInfo": {"fileSizeInByte": 100}, "isTrashed": False},
@@ -61,7 +61,7 @@ def make_client(tmp_path, monkeypatch):
         (static / "assets" / "app-abc123.js").write_text("console.log(1)")
         (static / "THIRD-PARTY-LICENSES.md").write_text("# Licenses")
         base = {"IMMICH_URL": "http://immich", "IMMICH_API_KEY": KEY, "STATIC_DIR": str(static), "DATA_DIR": str(tmp_path / "data")}
-        # Immich-Clients auf das Fake umbiegen
+        # redirect the Immich clients to the fake
         transport = httpx.MockTransport(fake_immich)
         orig = httpx.AsyncClient.__init__
 
@@ -142,7 +142,7 @@ def test_basic_auth(make_client):
 def test_wrong_key(make_client):
     c = make_client(IMMICH_API_KEY="wrong")
     j = c.get("/app/config").json()
-    assert "abgelehnt" in j["error"]
+    assert "rejected" in j["error"]
 
 
 def test_oidc_mode_requires_login(make_client):
@@ -156,5 +156,5 @@ def test_stack(make_client):
     c = make_client()
     r = c.post("/app/stack", json={"assetIds": ["jpg", "arw"]})
     assert r.json() == {"stackId": "st-1", "primaryAssetId": "jpg"}
-    assert c.post("/app/stack", json={"assetIds": ["nur-eins"]}).status_code == 400
+    assert c.post("/app/stack", json={"assetIds": ["only-one"]}).status_code == 400
     assert c.post("/app/stack", json={"assetIds": ["a", "a"]}).status_code == 400

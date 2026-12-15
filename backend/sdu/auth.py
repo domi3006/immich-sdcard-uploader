@@ -1,8 +1,8 @@
-"""Sitzungen (HMAC-signierte Cookies) und OpenID-Connect-Login (z. B. authentik).
+"""Sessions (HMAC-signed cookies) and OpenID Connect login (e.g. authentik).
 
-Authorization Code Flow mit PKCE, vertraulicher Client. Das ID-Token kommt direkt per TLS vom
-Token-Endpunkt; laut OIDC Core 3.1.3.7 darf die TLS-Prüfung dann die Signaturprüfung ersetzen.
-iss, aud, exp und nonce werden geprüft. Cookie-Format kompatibel zur früheren Node.js-Version.
+Authorization code flow with PKCE, confidential client. The ID token comes directly from the token
+endpoint via TLS; according to OIDC Core 3.1.3.7 the TLS validation may then replace the signature
+check. iss, aud, exp and nonce are checked. Cookie format compatible with the earlier Node.js version.
 """
 from __future__ import annotations
 
@@ -88,7 +88,7 @@ class OidcClient:
         r = await self.http.get(self.issuer + "/.well-known/openid-configuration", timeout=20)
         meta = r.json() if r.status_code == 200 else None
         if not meta or "authorization_endpoint" not in meta:
-            raise OidcError(f"OIDC-Discovery fehlgeschlagen (HTTP {r.status_code})")
+            raise OidcError(f"OIDC discovery failed (HTTP {r.status_code})")
         self._meta, self._meta_at = meta, time.time()
         return meta
 
@@ -107,12 +107,12 @@ class OidcClient:
 
     async def finish(self, params, flow: dict | None) -> dict:
         if params.get("error"):
-            raise OidcError(f"Anmeldung abgelehnt: {params.get('error_description') or params.get('error')}")
+            raise OidcError(f"Sign-in rejected: {params.get('error_description') or params.get('error')}")
         if not flow or not params.get("state") or params.get("state") != flow.get("state"):
-            raise OidcError("Ungültiger Anmeldestatus (state) – bitte erneut anmelden")
+            raise OidcError("Invalid sign-in state – please sign in again")
         code = params.get("code")
         if not code:
-            raise OidcError("Kein Autorisierungscode erhalten")
+            raise OidcError("No authorization code received")
 
         m = await self.discover()
         r = await self.http.post(m["token_endpoint"], timeout=20, headers={"accept": "application/json"}, data={
@@ -121,19 +121,19 @@ class OidcClient:
         })
         tok = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
         if r.status_code != 200 or not tok.get("id_token"):
-            raise OidcError(f"Token-Abruf fehlgeschlagen (HTTP {r.status_code}{': ' + tok['error'] if tok.get('error') else ''})")
+            raise OidcError(f"Token request failed (HTTP {r.status_code}{': ' + tok['error'] if tok.get('error') else ''})")
         claims = decode_jwt(tok["id_token"])
         if str(claims.get("iss", "")).rstrip("/") != str(m.get("issuer") or self.issuer).rstrip("/"):
-            raise OidcError("ID-Token: falscher Aussteller (iss)")
+            raise OidcError("ID token: wrong issuer (iss)")
         aud = claims.get("aud")
         if self.client_id not in (aud if isinstance(aud, list) else [aud]):
-            raise OidcError("ID-Token: falsche Zielgruppe (aud)")
+            raise OidcError("ID token: wrong audience (aud)")
         if not claims.get("exp") or claims["exp"] < time.time() - 60:
-            raise OidcError("ID-Token abgelaufen")
+            raise OidcError("ID token expired")
         if claims.get("nonce") != flow.get("nonce"):
-            raise OidcError("ID-Token: nonce passt nicht")
+            raise OidcError("ID token: nonce does not match")
         if not claims.get("sub"):
-            raise OidcError("ID-Token ohne sub")
+            raise OidcError("ID token without sub")
 
         info = dict(claims)
         if m.get("userinfo_endpoint") and tok.get("access_token"):
@@ -144,10 +144,10 @@ class OidcClient:
                     info.update(data)
         groups = [str(g) for g in info.get("groups") or []] if isinstance(info.get("groups"), list) else []
         if self.allowed_groups and not any(g in self.allowed_groups for g in groups):
-            raise OidcError("Kein Zugriff: Benutzer ist in keiner der erlaubten Gruppen")
+            raise OidcError("No access: the user is in none of the allowed groups")
         return {
             "sub": str(claims["sub"]),
-            "name": info.get("name") or info.get("preferred_username") or info.get("nickname") or info.get("email") or "Benutzer",
+            "name": info.get("name") or info.get("preferred_username") or info.get("nickname") or info.get("email") or "User",
             "email": info.get("email") or "",
         }
 
@@ -166,7 +166,7 @@ class OidcClient:
 def decode_jwt(jwt: str) -> dict:
     parts = str(jwt).split(".")
     if len(parts) != 3:
-        raise OidcError("ID-Token hat kein JWT-Format")
+        raise OidcError("ID token is not in JWT format")
     return json.loads(b64u_dec(parts[1]))
 
 

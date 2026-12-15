@@ -1,4 +1,4 @@
-"""Kompatibilität zu Daten der früheren Node.js-Version und Grundfunktionen."""
+"""Compatibility with data of the earlier Node.js version and basic functions."""
 import json
 import time
 
@@ -39,7 +39,7 @@ def test_store_save_touch_delete(tmp_path):
     s = Store(tmp_path, SECRET)
     s.save("u1", {"name": "Alice", "email": "a@x"}, {"immichUrl": "http://i", "apiKey": "k1", "albumPrefix": "p", "insecureTls": False})
     assert s.get_connection("u1") == {"immichUrl": "http://i", "apiKey": "k1", "insecureTls": False, "albumPrefix": "p"}
-    # leerer Key behält den alten
+    # an empty key keeps the old one
     s.save("u1", {}, {"immichUrl": "http://j", "apiKey": "", "albumPrefix": "", "insecureTls": True})
     assert s.get_raw_api_key("u1") == "k1"
     assert s.get_public("u1")["immichUrl"] == "http://j"
@@ -66,7 +66,7 @@ def test_validate_url_ok(raw, expect):
 
 
 @pytest.mark.parametrize("raw,msg", [
-    ("ftp://x", "http"), ("http://u:p@x", "Zugangsdaten"), ("http://x?a=1", "Parameter"), ("nonsense", "Ungültige"),
+    ("ftp://x", "http"), ("http://u:p@x", "credentials"), ("http://x?a=1", "parameters"), ("nonsense", "Invalid"),
 ])
 def test_validate_url_bad(raw, msg):
     with pytest.raises(ValueError, match=msg):
@@ -76,5 +76,5 @@ def test_validate_url_bad(raw, msg):
 def test_validate_url_allowed_hosts():
     assert validate_url("http://immich:2283", ["immich"]) == "http://immich:2283"
     assert validate_url("http://immich:2283", ["immich:2283"]) == "http://immich:2283"
-    with pytest.raises(ValueError, match="nicht erlaubt"):
+    with pytest.raises(ValueError, match="not allowed"):
         validate_url("http://evil", ["immich"])
