@@ -144,7 +144,8 @@ Ein neues GHCR-Paket ist zunächst privat: unter *GitHub → Packages → Packag
 Das Dockerfile spielt beim Bauen die Sicherheitsupdates des Debian-Basis-Images ein
 (`ARG SECURITY_UPDATES`, in CI das Tagesdatum, damit der Build-Cache den Schritt täglich erneuert;
 schlägt `apt-get update` fehl, bricht der Build ab). `pip` wird danach aus dem Image entfernt.
-`docker.yml` baut `latest` zusätzlich wöchentlich neu. Ohne Zugriff auf `deb.debian.org`:
+`docker.yml` baut `latest` zusätzlich wöchentlich neu, `patch-release.yml` die Releases
+(siehe [Automatische Sicherheits-Patches](#automatische-sicherheits-patches)). Ohne Zugriff auf `deb.debian.org`:
 `SECURITY_UPDATES=none ./build-image.sh`.
 
 ## Releases
@@ -156,6 +157,27 @@ die eine Anpassung der Einrichtung erfordern (bei `0.x` jederzeit möglich).
 1. Per Pull Request `version` in `web/package.json` (und `package-lock.json`) anpassen.
 2. GitHub → *Releases → Draft a new release* → neuer Tag `vX.Y.Z` auf `main`.
 3. Der Tag startet die Action; nach grünen Tests erscheinen die Images `X.Y.Z` und `X.Y`.
+
+### Automatische Sicherheits-Patches
+
+`.github/workflows/patch-release.yml` läuft montags:
+
+1. Nimmt das neueste Release `vX.Y.Z` und baut **dessen Code** neu; dabei wird
+   `.github/patch-release/security-updates.Dockerfile` an das Dockerfile angehängt (Debian-Updates,
+   pip entfernen) – so funktioniert es auch für ältere Releases.
+2. Vergleicht den Paketstand (`.github/patch-release/fingerprint.sh`) mit dem veröffentlichten Image
+   `X.Y.Z`. Ohne Änderung endet der Lauf.
+3. Sonst: Trivy-Prüfung, alle E2E-Tests des Releases mit dem neuen Image, dann Images `X.Y.(Z+1)`
+   und `X.Y`, Git-Tag und GitHub-Release mit der Liste der geänderten Pakete.
+
+Hinweise:
+- Der Patch-Tag zeigt auf denselben Commit wie `vX.Y.Z`; `version` in `web/package.json` bleibt
+  daher auf `X.Y.Z` stehen (der Code ist ja unverändert).
+- Ein manuelles Release danach nimmt die nächste freie Nummer (z. B. `v0.1.2` oder `v0.2.0`).
+- Manuell starten: *Actions → Sicherheits-Patch-Release → Run workflow*, mit `dry_run` nur prüfen.
+  Pull Requests, die den Workflow ändern, laufen automatisch als Probelauf.
+- Tags und Releases legt der Workflow mit dem `GITHUB_TOKEN` an; das löst den normalen Docker-Workflow
+  bewusst nicht aus (der würde das Image ohne Sicherheits-Patch überschreiben).
 
 ## Sicherheit
 

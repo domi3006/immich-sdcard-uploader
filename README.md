@@ -212,7 +212,7 @@ Welche Version läuft, legt die Image-Zeile in `docker-compose.yml` fest:
 | Eintrag | Bedeutung |
 |---|---|
 | `ghcr.io/domi3006/immich-sdcard-uploader:latest` | immer der neueste Stand |
-| `…:0.1` | neueste Version der Reihe 0.1 – nur Fehlerkorrekturen |
+| `…:0.1` | **empfohlen**: neueste Version der Reihe 0.1 – Fehlerkorrekturen und Sicherheitsupdates, keine neuen Funktionen |
 | `…:0.1.0` | genau diese Version, ändert sich nie |
 
 Was sich geändert hat, steht unter [Releases](https://github.com/domi3006/immich-sdcard-uploader/releases).
@@ -231,8 +231,11 @@ ihren API-Schlüssel neu eingeben. Bei Updates bleiben die Daten erhalten.
 - Mit `ALLOWED_IMMICH_HOSTS` legst du fest, welche Immich-Server eingetragen werden dürfen.
 - Der Container läuft ohne Administratorrechte.
 - **Täglicher Sicherheits-Scan** auf bekannte Schwachstellen (CVEs) in allen Abhängigkeiten und im
-  Docker-Image – das Ergebnis zeigt das Abzeichen „Sicherheits-Scan“ oben. Das `latest`-Image wird
-  wöchentlich mit den aktuellen Sicherheitsupdates neu gebaut.
+  Docker-Image – das Ergebnis zeigt das Abzeichen „Sicherheits-Scan“ oben.
+- **Wöchentliche Sicherheits-Patches**: Gibt es neue Sicherheitsupdates, wird die aktuelle Version
+  automatisch neu gebaut, getestet und als nächste Patch-Version veröffentlicht (z. B. `0.1.0` →
+  `0.1.1`). Mit `:0.1` im Image-Eintrag kommen sie per `docker compose pull` an. Auch `latest`
+  wird wöchentlich neu gebaut.
 
 Details: [CONTRIBUTING.md → Sicherheit](CONTRIBUTING.md#sicherheit).
 
