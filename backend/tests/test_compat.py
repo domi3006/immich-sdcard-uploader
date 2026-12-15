@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Dominik Laton
+# SPDX-License-Identifier: MIT
 """Compatibility with data of the earlier Node.js version and basic functions."""
 import json
 import time

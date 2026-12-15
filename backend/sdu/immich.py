@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Dominik Laton
+# SPDX-License-Identifier: MIT
 """Access to the Immich API on behalf of a user."""
 from __future__ import annotations
 
