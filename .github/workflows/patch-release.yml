@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Dominik Laton
+# SPDX-License-Identifier: MIT
 name: Sicherheits-Patch-Release
 
 # Rebuilds the LATEST release (e.g. v1.0.0) weekly with the current security updates.

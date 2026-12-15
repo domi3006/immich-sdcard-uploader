@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Dominik Laton
+# SPDX-License-Identifier: MIT
 # Prints the package state of an image (Python version, Debian and Python packages), sorted.
 # If the state of two images differs, there are new updates.
 set -euo pipefail
