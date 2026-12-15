@@ -1,0 +1,213 @@
+name: Sicherheits-Patch-Release
+
+# Baut das NEUESTE Release (z. B. v0.1.0) wöchentlich mit den aktuellen Sicherheitsupdates neu.
+# Hat sich am Paketstand etwas geändert, wird es nach allen Tests als nächste Patch-Version
+# veröffentlicht (v0.1.1: Images 0.1.1 und 0.1, Git-Tag und GitHub-Release). Der Code bleibt der
+# des Releases – neue Funktionen von main kommen nur über ein normales Release.
+#
+# Im Pull Request (Änderung an diesem Workflow) und mit dry_run läuft alles außer dem Veröffentlichen.
+on:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Nur prüfen und testen, nichts veröffentlichen
+        type: boolean
+        default: false
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/patch-release.yml
+      - .github/patch-release/**
+
+concurrency:
+  group: patch-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  prepare:
+    name: Patch nötig?
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.ver.outputs.tag }}
+      next: ${{ steps.ver.outputs.next }}
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: ci
+      - name: Neuestes Release und nächste Patch-Version
+        id: ver
+        run: |
+          tags=$(git ls-remote --tags --refs "https://github.com/${GITHUB_REPOSITORY}.git" 'v*' | sed 's|.*refs/tags/||')
+          tag=$(echo "$tags" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          [ -n "$tag" ] || { echo "Noch kein Release vorhanden"; exit 1; }
+          IFS=. read -r major minor patch <<<"${tag#v}"
+          next="v${major}.${minor}.$((patch + 1))"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "next=$next" >> "$GITHUB_OUTPUT"
+          echo "Neuestes Release: $tag → Kandidat: $next"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.ver.outputs.tag }}
+          path: src
+      - name: Release mit Sicherheitsupdates bauen (amd64)
+        run: |
+          cat ci/.github/patch-release/security-updates.Dockerfile >> src/Dockerfile
+          docker build --build-arg SECURITY_UPDATES=$(date +%F) -t sdu:candidate src
+      - name: Paketstand mit dem veröffentlichten Release vergleichen
+        id: diff
+        run: |
+          old="${REGISTRY}/${IMAGE_NAME}:${{ steps.ver.outputs.tag }}"
+          old="${old/:v/:}"
+          if docker pull -q "$old" >/dev/null; then
+            ci/.github/patch-release/fingerprint.sh "$old" > old.txt
+          else
+            echo "Veröffentlichtes Image $old nicht gefunden – baue neu"; : > old.txt
+          fi
+          ci/.github/patch-release/fingerprint.sh sdu:candidate > new.txt
+          if diff old.txt new.txt > changes.diff; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Keine neuen Updates – kein Patch-Release nötig." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "## Neue Paketstände für ${{ steps.ver.outputs.next }}"
+              echo '```diff'; cat changes.diff; echo '```'
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Kandidat prüfen (Trivy, behebbare HIGH/CRITICAL brechen ab)
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            ghcr.io/aquasecurity/trivy:0.77.0 image --scanners vuln -q \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 sdu:candidate
+      - name: Release-Notizen
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          {
+            echo "Sicherheits-Patch für **${{ steps.ver.outputs.tag }}**: aktuelle Sicherheitsupdates des Basis-Images, automatisch gebaut und getestet."
+            echo
+            echo "Der Code ist unverändert gegenüber ${{ steps.ver.outputs.tag }}. Image: \`${REGISTRY}/${IMAGE_NAME}:${{ steps.ver.outputs.next }}\` (bzw. \`:$(echo ${{ steps.ver.outputs.next }} | sed -E 's/^v([0-9]+\.[0-9]+).*/\1/')\`)."
+            echo
+            echo "<details><summary>Geänderte Pakete</summary>"
+            echo
+            echo '```diff'; cat changes.diff; echo '```'
+            echo "</details>"
+          } > notes.md
+      - uses: actions/upload-artifact@v4
+        if: steps.diff.outputs.changed == 'true'
+        with:
+          name: release-notes
+          path: notes.md
+
+  tests:
+    name: Tests (${{ matrix.suite }})
+    needs: prepare
+    if: needs.prepare.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: true
+      matrix:
+        suite: [mock, immich, authentik, traefik]
+    steps:
+      # Tests und Code des Releases, Image mit Sicherheitsupdates
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+      - uses: actions/checkout@v4
+        with:
+          path: ci
+          sparse-checkout: .github/patch-release
+      - name: Sicherheits-Patch an das Dockerfile anhängen
+        run: cat ci/.github/patch-release/security-updates.Dockerfile >> Dockerfile
+      - uses: ./.github/actions/e2e-setup
+        with:
+          card-tools: ${{ matrix.suite == 'immich' }}
+      - name: Testlauf
+        working-directory: test
+        run: |
+          case "${{ matrix.suite }}" in
+            mock)      SKIP_BUILD=1 ./run-tests.sh ;;
+            immich)    SKIP_BUILD=1 ./run-immich-test.sh ;;
+            authentik) SKIP_BUILD=1 ./run-authentik-test.sh ;;
+            traefik)   echo '127.0.0.1 labels.localhost file.localhost' | sudo tee -a /etc/hosts
+                       SKIP_BUILD=1 ./run-traefik-test.sh ;;
+          esac
+
+  release:
+    name: Veröffentlichen
+    needs: [prepare, tests]
+    if: >-
+      needs.prepare.outputs.changed == 'true' &&
+      github.event_name != 'pull_request' &&
+      !inputs.dry_run
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          path: ci
+          sparse-checkout: .github/patch-release
+      - name: Sicherheits-Patch an das Dockerfile anhängen
+        run: cat ci/.github/patch-release/security-updates.Dockerfile >> Dockerfile
+      - name: Gibt es die Version schon?
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/${{ needs.prepare.outputs.next }}" >/dev/null; then
+            echo "${{ needs.prepare.outputs.next }} existiert bereits"; exit 1
+          fi
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Image-Tags bestimmen
+        id: tags
+        run: |
+          v="${{ needs.prepare.outputs.next }}"; v="${v#v}"
+          echo "list=${REGISTRY}/${IMAGE_NAME}:${v},${REGISTRY}/${IMAGE_NAME}:${v%.*}" >> "$GITHUB_OUTPUT"
+          echo "date=$(date +%F)" >> "$GITHUB_OUTPUT"
+      - name: Bauen und veröffentlichen (amd64 + arm64)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.tags.outputs.list }}
+          build-args: SECURITY_UPDATES=${{ steps.tags.outputs.date }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.prepare.outputs.next }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-notes
+      - name: Git-Tag und GitHub-Release anlegen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git tag "${{ needs.prepare.outputs.next }}" "${{ needs.prepare.outputs.tag }}^{commit}"
+          git push origin "refs/tags/${{ needs.prepare.outputs.next }}"
+          gh release create "${{ needs.prepare.outputs.next }}" --verify-tag \
+            --title "${{ needs.prepare.outputs.next }} (Sicherheits-Patch)" --notes-file notes.md
