@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Dominik Laton
+# SPDX-License-Identifier: MIT
 # Example: SD uploader behind Traefik v3 via the file provider (dynamic configuration).
 # Put this file into the directory that Traefik watches as providers.file.directory.
 # Traefik reloads changes automatically (with watch: true).

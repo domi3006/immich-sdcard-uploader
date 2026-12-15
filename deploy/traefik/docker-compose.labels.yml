@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Dominik Laton
+# SPDX-License-Identifier: MIT
 # Example: SD uploader behind Traefik v3, configured via Docker labels.
 #
 #   cp ../../.env.example .env && nano .env      # PUBLIC_URL=https://sd.example.com etc.

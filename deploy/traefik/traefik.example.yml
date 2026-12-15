@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Dominik Laton
+# SPDX-License-Identifier: MIT
 # Excerpt of the STATIC Traefik configuration (traefik.yml) that the uploader needs.
 # Only the relevant parts – merge them into your existing configuration.
 entryPoints:
