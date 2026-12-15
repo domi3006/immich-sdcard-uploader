@@ -1,0 +1,19 @@
+flowchart TD
+    main["main.jsx"] --> App["App.jsx"]
+    App --> Login["Login"] & Settings["Settings"] & Picker["Picker"] & Review["Review"] & LogCard["LogCard"]
+    Review --> DayGroup["DayGroup"] --> Tile["Tile"]
+    Review --> AlbumOptions["AlbumOptions"] & ProgressBox["ProgressBox"]
+
+    Picker --> files["lib/files.js<br>folder scan, file types"]
+    Picker & Review & DayGroup --> controller["lib/controller.js<br>flow: read, match, upload, stack, album"]
+    Tile --> thumbs["lib/thumbs.js<br>thumbnails"]
+    Settings --> api["lib/api.js<br>fetch /app/*"]
+
+    controller --> scan["lib/scan.js<br>parallel reading"]
+    controller --> exif["lib/exif.js<br>EXIF reader"]
+    controller --> ranges["lib/ranges.js<br>quick check ranges"]
+    controller --> hash["lib/hash.js<br>checksum cache"]
+    controller --> api & files & thumbs
+    controller --> store["lib/store.js<br>external stores,<br>read by most components"]
+    hash --> worker["workers/hash.worker.js"] --> sha1["lib/sha1.js"]
+

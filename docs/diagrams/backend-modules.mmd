@@ -1,0 +1,11 @@
+flowchart LR
+    main["__main__.py<br>uvicorn"] --> app["app.py<br>routes, Immich proxy,<br>static files"]
+    app --> config["config.py<br>environment"]
+    app --> auth["auth.py<br>OIDC, sessions"]
+    app --> store["store.py<br>user settings, AES-256-GCM"]
+    app --> immich["immich.py<br>Immich client, URL checks"]
+    immich --> config
+    auth -- httpx --> authentik["authentik"]
+    immich -- httpx --> immichsrv["Immich API"]
+    app -- "httpx streaming" --> immichsrv
+    store --> data[("/data/users.json")]
