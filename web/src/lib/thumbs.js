@@ -1,10 +1,10 @@
 /**
- * Vorschaubilder für die Kacheln – direkt von der SD-Karte, ohne die Bilder zu dekodieren:
- *  - Fotos (JPG/ARW): das von der Kamera im EXIF eingebettete JPEG-Vorschaubild
- *    (wird nur als Byte-Ausschnitt der Datei gelesen, wenige KB).
- *  - Videos: Sony legt pro Clip ein Vorschaubild unter PRIVATE/M4ROOT/THMBNL/<Clip>T01.JPG ab.
- *  - Nur wenn nichts davon existiert: verkleinern per createImageBitmap (langsam, nur JPG/PNG).
- * Geladen wird erst, wenn die Kachel sichtbar wird; höchstens 3 gleichzeitig.
+ * Thumbnails for the tiles – straight from the SD card, without decoding the pictures:
+ *  - Photos (JPG/ARW): the JPEG preview embedded in the EXIF data by the camera
+ *    (only read as a byte range of the file, a few KB).
+ *  - Videos: Sony stores a preview per clip at PRIVATE/M4ROOT/THMBNL/<clip>T01.JPG.
+ *  - Only if none of these exists: downscale via createImageBitmap (slow, JPG/PNG only).
+ * Loading starts only when the tile becomes visible; at most 3 at a time.
  */
 const MAX_PARALLEL = 3;
 const DECODABLE = /\.(jpe?g|png)$/i;
@@ -50,7 +50,7 @@ async function load(shot) {
   if (emb) {
     const { offset, length } = emb.meta.thumb;
     const blob = emb.file.slice(offset, offset + length, 'image/jpeg');
-    // eingebettete Vorschaubilder sind nicht gedreht -> EXIF-Ausrichtung per CSS-Klasse
+    // embedded previews are not rotated -> EXIF orientation via CSS class
     return { url: URL.createObjectURL(blob), cls: `rot${emb.meta.orientation || 1}` };
   }
   const it = shot.items.find((x) => DECODABLE.test(x.file.name));
@@ -65,10 +65,10 @@ async function load(shot) {
   return blob ? { url: URL.createObjectURL(blob), cls: '' } : null;
 }
 
-/** Bereits geladenes Vorschaubild (für erneut eingeblendete Kacheln) oder undefined. */
+/** Already loaded thumbnail (for tiles shown again) or undefined. */
 export const cachedThumb = (shot) => cache.get(shot);
 
-/** Lädt das Vorschaubild, sobald `el` sichtbar wird. Liefert eine Abmeldefunktion. */
+/** Loads the thumbnail as soon as `el` becomes visible. Returns an unsubscribe function. */
 export function watchThumb(el, shot, cb) {
   if (cache.has(shot)) { cb(cache.get(shot)); return () => {}; }
   waiting.set(el, { shot, cb });

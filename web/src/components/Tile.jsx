@@ -2,11 +2,11 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { fmtTime } from '../lib/format.js';
 import { cachedThumb, watchThumb } from '../lib/thumbs.js';
 
-const BADGE = { dup: 'in Immich', done: '✓ hochgeladen', error: 'Fehler' };
+const BADGE = { dup: 'in Immich', done: '✓ uploaded', error: 'error' };
 
 /**
- * Eine Aufnahme (z. B. JPG+ARW). Memoisiert: rendert nur neu, wenn sich Auswahl oder Status
- * dieser Aufnahme ändern (rerender-memo) – wichtig bei tausenden Kacheln.
+ * One shot (e.g. JPG+ARW). Memoized: only re-renders when the selection or status of this
+ * shot changes (rerender-memo) – important with thousands of tiles.
  */
 function Tile({ shot, selected, status, onToggle }) {
   const ref = useRef(null);

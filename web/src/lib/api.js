@@ -1,4 +1,4 @@
-/** Aufrufe an das eigene Backend. Fehler tragen Hinweise für die Oberfläche (login / needsSettings). */
+/** Calls to our own backend. Errors carry hints for the user interface (login / needsSettings). */
 
 export class ApiError extends Error {
   constructor(message, { status, login = false, needsSettings = false } = {}) {
@@ -10,15 +10,15 @@ export class ApiError extends Error {
 }
 
 let onAuthProblem = () => {};
-/** Die App meldet sich hier an, um bei 401/409 die passende Ansicht zu zeigen. */
+/** The app registers here to show the matching view on 401/409. */
 export function setAuthHandler(fn) { onAuthProblem = fn; }
 
 export async function api(path, opts = {}) {
   const r = await fetch(path, { credentials: 'same-origin', ...opts });
   let json = null;
-  try { json = await r.json(); } catch { /* kein JSON */ }
+  try { json = await r.json(); } catch { /* not JSON */ }
   if (r.status === 401 && json?.login) {
-    const e = new ApiError('Sitzung abgelaufen – bitte neu anmelden', { status: 401, login: true });
+    const e = new ApiError('Session expired – please sign in again', { status: 401, login: true });
     onAuthProblem(e);
     throw e;
   }

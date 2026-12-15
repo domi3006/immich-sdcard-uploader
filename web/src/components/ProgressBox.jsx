@@ -1,6 +1,6 @@
 import { progress, useStore } from '../lib/store.js';
 
-/** Abonniert nur den (gedrosselten) Fortschritt – die Übersicht rendert dabei nicht neu. */
+/** Subscribes only to the (throttled) progress – the overview does not re-render. */
 export default function ProgressBox() {
   const p = useStore(progress);
   return (

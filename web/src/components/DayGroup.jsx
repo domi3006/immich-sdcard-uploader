@@ -4,7 +4,7 @@ import { fmtDay, fmtSize } from '../lib/format.js';
 import { busy } from '../lib/store.js';
 import Tile from './Tile.jsx';
 
-// Stabile Handler auf Modulebene: memoisierte Kacheln bekommen immer dieselbe Funktion
+// Stable handlers at module level: memoized tiles always get the same function
 function toggleShot(shot) {
   if (busy.get()) return;
   setSelected([shot], !shot.selected);
@@ -25,18 +25,18 @@ function dayInfo(d, sel) {
   }
   const videos = d.shots.length - photos;
   const parts = [];
-  if (photos) parts.push(`${photos} Foto${photos === 1 ? '' : 's'}`);
-  if (videos) parts.push(`${videos} Video${videos === 1 ? '' : 's'}`);
+  if (photos) parts.push(`${photos} photo${photos === 1 ? '' : 's'}`);
+  if (videos) parts.push(`${videos} video${videos === 1 ? '' : 's'}`);
   parts.push(fmtSize(size));
-  if (dup) parts.push(`${dup} schon in Immich`);
-  else if (!unknown) parts.push('alles neu');
-  if (sel !== d.shots.length) parts.push(`${sel} ausgewählt`);
+  if (dup) parts.push(`${dup} already in Immich`);
+  else if (!unknown) parts.push('all new');
+  if (sel !== d.shots.length) parts.push(`${sel} selected`);
   return parts.join(' · ');
 }
 
 /**
- * Ein Aufnahmetag. `rev` ändert sich, sobald sich eine Aufnahme dieses Tages ändert –
- * dadurch rendert memo() nur die betroffenen Tage neu.
+ * One capture day. `rev` changes as soon as a shot of this day changes –
+ * so memo() only re-renders the affected days.
  */
 // eslint-disable-next-line no-unused-vars
 function DayGroup({ day, rev, open, onToggleOpen, albumName, albumCustom, onAlbumName, locked }) {
@@ -46,7 +46,7 @@ function DayGroup({ day, rev, open, onToggleOpen, albumName, albumCustom, onAlbu
   const all = sel === day.shots.length;
   const some = sel > 0 && !all;
 
-  // indeterminate gibt es nur als DOM-Eigenschaft
+  // indeterminate only exists as a DOM property
   useEffect(() => { cbRef.current.indeterminate = some; }, [some]);
 
   const onCheck = (e) => {
@@ -69,14 +69,14 @@ function DayGroup({ day, rev, open, onToggleOpen, albumName, albumCustom, onAlbu
           <input
             type="text"
             className="day-album-name"
-            aria-label={`Album für ${fmtDay(day.date)}`}
-            placeholder="kein Album für diesen Tag"
+            aria-label={`Album for ${fmtDay(day.date)}`}
+            placeholder="no album for this day"
             value={albumName}
             disabled={locked}
             onChange={(e) => onAlbumName(day.day, e.target.value)}
           />
           {albumCustom ? (
-            <button type="button" className="chip day-album-auto" title="Automatischen Namen verwenden" disabled={locked} onClick={() => onAlbumName(day.day, null)}>↺</button>
+            <button type="button" className="chip day-album-auto" title="Use automatic name" disabled={locked} onClick={() => onAlbumName(day.day, null)}>↺</button>
           ) : null}
         </div>
       ) : null}

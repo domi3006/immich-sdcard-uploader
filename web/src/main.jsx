@@ -5,9 +5,9 @@ import { exposeForTests } from './lib/controller.js';
 import { Sha1 } from './lib/sha1.js';
 import './styles.css';
 
-// Einmal pro Seitenaufruf (advanced-init-once)
+// Once per page load (advanced-init-once)
 exposeForTests();
-window.Sha1 = Sha1; // für die automatisierten Tests (Vergleich mit Node-crypto)
+window.Sha1 = Sha1; // for the automated tests (comparison with Node crypto)
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

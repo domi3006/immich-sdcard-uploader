@@ -1,4 +1,4 @@
-// node --test: Ordner durchsuchen (File System Access API, nachgebildet)
+// node --test: walking folders (File System Access API, simulated)
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { walkDir } from './files.js';
@@ -11,7 +11,7 @@ const file = (name) => ({
 });
 const dir = (name, entries) => ({ kind: 'directory', name, async *values() { yield* entries; } });
 
-test('walkDir: findet Medien, holt Dateien parallel, Sony-Verwaltungsordner übersprungen', async () => {
+test('walkDir: finds media, fetches files in parallel, skips Sony management folders', async () => {
   const photos = Array.from({ length: 40 }, (_, i) => file(`DSC${i}.${i % 2 ? 'ARW' : 'JPG'}`));
   const card = dir('SD', [
     dir('DCIM', [dir('100MSDCF', [...photos, file('notes.txt')])]),
@@ -31,6 +31,6 @@ test('walkDir: findet Medien, holt Dateien parallel, Sony-Verwaltungsordner übe
   assert.ok(paths.includes('SD/PRIVATE/M4ROOT/CLIP/C0001.MP4'));
   assert.ok(paths.includes('SD/PRIVATE/M4ROOT/THMBNL/C0001T01.JPG'));
   assert.ok(!paths.some((p) => /notes|other|SONY|Trashes/.test(p)));
-  assert.equal(stats.calls, 42); // nur passende Dateien werden geöffnet
+  assert.equal(stats.calls, 42); // only matching files are opened
   assert.equal(stats.max, 8);
 });

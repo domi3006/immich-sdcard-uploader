@@ -1,7 +1,7 @@
 /*
- * Inkrementelles SHA-1 in reinem JavaScript.
- * Wird gebraucht, weil crypto.subtle nur in "Secure Contexts" (HTTPS) existiert
- * und außerdem nicht inkrementell arbeitet (große Videodateien!).
+ * Incremental SHA-1 in plain JavaScript.
+ * Needed because crypto.subtle only exists in "secure contexts" (HTTPS)
+ * and does not work incrementally either (large video files!).
  */
 export function Sha1() {
   this.h0 = 0x67452301; this.h1 = 0xefcdab89; this.h2 = 0x98badcfe;
