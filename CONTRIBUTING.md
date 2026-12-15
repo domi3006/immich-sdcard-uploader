@@ -1,4 +1,4 @@
-# Entwicklung
+# Mitarbeit und Entwicklung
 
 Technische Dokumentation für alle, die am Code arbeiten. Einrichtung und Bedienung für Anwender
 stehen in der [README](README.md).
