@@ -76,7 +76,9 @@ const dayBox = (page, day) => page.locator(`.day[data-day="${day}"]`);
   const ctx = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'Europe/Berlin', locale: 'en-GB' });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => { console.log('  PAGE ERROR', e.message); failures++; });
-  console.log('\n=== Test against real Immich ' + (await (await fetch(IMMICH + '/api/server/version')).json()).major + '.x ===');
+  const ver = await (await fetch(IMMICH + '/api/server/version')).json();
+  const immichVersion = `${ver.major}.${ver.minor}.${ver.patch}`;
+  console.log(`\n=== Test against real Immich ${immichVersion} ===`);
 
   // ---------------------------------------------------------- login + settings
   await page.goto(APP_URL + '/');
@@ -89,7 +91,7 @@ const dayBox = (page, day) => page.locator(`.day[data-day="${day}"]`);
   await page.click('#btn-save');
   await page.waitForFunction(() => /Saved|failed/.test(document.getElementById('settings-msg').textContent));
   const msg = await page.textContent('#settings-msg');
-  check(/Saved – Immich 3\./.test(msg), 'real Immich connected in the settings: ' + msg);
+  check(msg.includes(`Saved – Immich ${immichVersion}`), 'real Immich connected in the settings: ' + msg);
   await page.click('#btn-settings-back');
   await page.waitForSelector('#conn.ok');
 
